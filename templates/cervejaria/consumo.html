@@ -1,0 +1,43 @@
+{% from "forms.html" import seguranca with context %}
+{% set aberta = c.situacao == 'Aberta' %}
+<header class="painel cab-comanda">
+  <div><small>Comanda #{{ '%04d'|format(c.id_comanda) }} · {{ c.situacao }}</small>
+  <h1>{% if c.mesa %}Mesa {{ c.mesa }}{% if c.cliente %} · {% endif %}{% endif %}{{ c.cliente }}{% if not c.cliente and not c.mesa %}Comanda #{{ '%04d'|format(c.id_comanda) }}{% endif %}</h1></div>
+  <div><small>Total</small><strong>{{ total|real }}</strong></div>
+</header>
+{% if aberta %}<a href="{{ url_for('mostrar_qr',numero=c.id_comanda) }}">Mostrar QR do cliente</a>{% endif %}
+<section class="painel itens"><h2>Consumo</h2>
+{% for i in itens %}
+{% set p = ativos.get(i.id_produto) %}
+<article class="item"><div><strong>{{ i.nome }}</strong><small>{{ i.unitario|real }} por unidade</small></div>
+<b>{{ i.subtotal|real }}</b>
+{% if aberta %}<div class="controle">
+<form method="post" data-ajuste>{{ seguranca() }}
+<input type="hidden" name="item" value="{{ i.id_comanda_item }}">
+<button class="secundario" name="acao" value="{{ 'reduzir' if i.quantidade > 1 else 'remover' }}" aria-label="Diminuir {{ i.nome }}">−</button></form>
+<span>{{ i.quantidade }} un.</span>
+<form method="post" data-ajuste {% if p and p.preco != i.unitario %}data-confirmar="Lançar mais uma unidade por {{ p.preco|real }} em uma nova linha?"{% endif %}>{{ seguranca() }}
+<input type="hidden" name="produto" value="{{ i.id_produto }}"><input type="hidden" name="preco_exibido" value="{{ p.preco if p else '' }}">
+<button name="acao" value="adicionar" aria-label="Adicionar {{ i.nome }}" {% if not p %}disabled{% endif %}>+</button></form>
+</div>{% else %}<small>{{ i.quantidade }} un.</small>{% endif %}
+{% if aberta and i.quantidade > 1 %}<form method="post" data-ajuste>{{ seguranca() }}<input type="hidden" name="item" value="{{ i.id_comanda_item }}"><button class="texto" name="acao" value="remover">Remover item</button></form>{% endif %}
+</article>
+{% else %}<p>O consumo aparecerá aqui quando você lançar o primeiro produto.</p>{% endfor %}</section>
+{% if aberta %}
+<dialog id="catalogo" aria-labelledby="titulo-catalogo"><div class="linha"><h2 id="titulo-catalogo">Adicionar produto</h2><button type="button" data-concluir>Concluir</button></div>
+<label class="pesquisa">Buscar produto<input type="search" data-busca></label>
+<p data-vazio hidden>Nenhum produto encontrado.</p>
+{% for p in catalogo %}<form method="post" data-ajuste class="lancamento" data-filtro="{{ p.nome }}">{{ seguranca() }}
+<input type="hidden" name="produto" value="{{ p.id_produto }}"><input type="hidden" name="preco_exibido" value="{{ p.preco }}">
+{% if p.foto %}<img width="44" height="44" alt="" src="{{ url_for('foto',produto=p.id_produto) }}">{% endif %}
+<div><strong>{{ p.nome }}</strong><small>{{ p.preco|real }} · {{ itens|selectattr('id_produto','equalto',p.id_produto)|sum(attribute='quantidade') }} na comanda</small></div>
+<button name="acao" value="adicionar" aria-label="Adicionar {{ p.nome }}">+ 1</button></form>
+{% else %}<p>Nenhum produto ativo no catálogo.</p>{% endfor %}</dialog>
+<details class="painel"><summary>Fechar comanda</summary><p>{{ c.cliente }} {% if c.mesa %}· Mesa {{ c.mesa }}{% endif %} · Comanda #{{ c.id_comanda }}</p>
+<form method="post">{{ seguranca() }}<input type="hidden" name="total_exibido" value="{{ '%.2f'|format(total) }}"><button name="acao" value="fechar">Confirmar recebimento de {{ total|real }}</button></form></details>
+{% endif %}
+<details class="painel"><summary>Mais opções</summary>
+<details><summary>Histórico do atendimento</summary><ul>{% for e in eventos %}<li><div>{{ e.descricao }}<small>{{ e.nome }} · {{ e.data|horario }}</small></div></li>{% endfor %}</ul></details>
+{% if aberta %}<details><summary>Substituir código do cliente</summary><p>O código e o QR anteriores perderão a validade.</p><form method="post">{{ seguranca() }}<button name="acao" value="codigo">Gerar outro código</button></form></details>
+<details><summary>Cancelar comanda</summary><form method="post" class="campos">{{ seguranca() }}<label>Motivo do cancelamento<input name="motivo" required maxlength="200"></label><button class="perigo" name="acao" value="cancelar">Confirmar cancelamento</button></form></details>{% endif %}</details>
+{% if aberta %}<div class="rodape-consumo"><strong>{{ total|real }}</strong><button type="button" data-catalogo>Adicionar produto</button></div>{% endif %}

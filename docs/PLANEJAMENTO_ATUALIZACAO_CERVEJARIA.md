@@ -51,3 +51,9 @@ A branch usa psycopg2 e DATABASE_URL. O script executável desta atualização �
 | tentativa_acesso | Contagem temporária de tentativas de acesso |
 
 A interface mantém o logotipo Auro, a paleta verde e os cartões arredondados. O catálogo e o detalhe usam colunas no desktop e uma coluna no celular. O acesso da equipe e a preparação do banco estão documentados no README.
+
+## Fluxo de balcão atualizado
+
+A abertura leva diretamente ao consumo. A busca de comandas aceita mesa, cliente ou número. O catálogo permite vários lançamentos seguidos, e os controles de cada linha atualizam a quantidade e o total após a confirmação do servidor. No celular, o rodapé mantém o total e o botão de adicionar produto à mão. O funcionário confirma o preço atual ao acrescentar uma unidade a uma linha de preço antigo. No fechamento, o servidor verifica se o total exibido ainda corresponde ao consumo.
+
+A equipe pode reapresentar o QR das novas comandas. O código é derivado por HMAC da chave da aplicação e do UUID do evento de abertura ou reemissão. A consulta pública continua validando o hash no banco. Códigos emitidos pela versão anterior, ou antes de trocar a SECRET_KEY, continuam funcionando até expirar ou serem substituídos. Para mostrar um novo QR nesses casos, a equipe confirma a substituição em Mais opções.

@@ -67,3 +67,22 @@ li,.lancamento {padding:12px 0;border-bottom:1px solid var(--linha);display:flex
   main {padding-top:12px}
   .estreito,.consulta {margin-top:12px}
 }
+
+[hidden] {display:none!important}
+.pesquisa {margin:12px 0 18px}
+.cab-comanda,.rodape-consumo,.controle {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cab-comanda {position:sticky;top:0;z-index:2;border-bottom:3px solid var(--verde)}
+.cab-comanda h1 {font-size:clamp(1.15rem,3vw,1.8rem);margin:0}
+.cab-comanda strong,.rodape-consumo strong {white-space:nowrap}
+.itens {margin-top:12px}
+.item {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:14px 0;border-top:1px solid var(--linha)}
+.controle {justify-content:start}
+.controle button {min-width:44px}
+.rodape-consumo {position:sticky;bottom:0;background:white;padding:12px 16px max(12px,env(safe-area-inset-bottom));border:1px solid var(--linha);border-radius:12px}
+dialog {width:min(480px,95vw);max-height:82dvh;border:1px solid var(--linha);border-radius:15px;color:inherit;padding:20px}
+dialog::backdrop {background:#0c2319a6}
+@media(max-width:600px) {
+  dialog {width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  .rodape-consumo {position:fixed;left:0;right:0;z-index:2;border-radius:12px 12px 0 0}
+  #consumo {padding-bottom:80px}
+}

@@ -2,6 +2,7 @@
   <div class="linha"><h2>Comanda #{{ '%04d'|format(c.id_comanda) }}</h2><span class="situacao">{{ c.situacao }}</span></div>
   {% if c.cliente or c.mesa %}<p>{{ c.cliente }}{% if c.mesa %} · Mesa {{ c.mesa }}{% endif %}</p>{% endif %}
   <small>Aberta em {{ c.abertura|horario }}{% if c.fechamento %} · Encerrada em {{ c.fechamento|horario }}{% endif %}</small>
-  <ul>{% for i in itens %}<li><div><strong>{{ i.nome }}</strong><small>{{ i.quantidade }} × {{ i.unitario|real }}</small></div><b>{{ i.subtotal|real }}</b></li>{% else %}<li>Nenhum produto lançado.</li>{% endfor %}</ul>
   <div class="total"><span>Total da comanda</span><strong>{{ total|real }}</strong></div>
+  <ul>{% for i in itens %}<li><div><strong>{{ i.nome }}</strong><small>{{ i.quantidade }} × {{ i.unitario|real }}</small></div><b>{{ i.subtotal|real }}</b></li>{% else %}<li>Nenhum produto lançado.</li>{% endfor %}</ul>
+
 </section>

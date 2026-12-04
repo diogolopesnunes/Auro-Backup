@@ -52,7 +52,8 @@ class AtendimentoTest(unittest.TestCase):
 
     def abrir(self):
         resposta = self.equipe.post("/equipe", data={"csrf": "teste", "operacao": str(uuid4())})
-        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.status_code, 302)
+        resposta = self.equipe.get(resposta.location + "/qr")
         return re.search(r"<code>([A-F0-9]+)</code>", resposta.text)[1]
 
     def adicionar(self, cliente, operacao):

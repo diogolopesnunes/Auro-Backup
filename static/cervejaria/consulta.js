@@ -26,7 +26,7 @@ async function atualizar() {
       return;
     }
     resultado.innerHTML = conteudo;
-    aviso.textContent = "";
+    aviso.textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
     if (resultado.querySelector('[data-situacao="Aberta"]')) {
       timer = setTimeout(atualizar, 5000);
     } else {

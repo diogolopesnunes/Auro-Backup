@@ -247,8 +247,16 @@ def evento(cur, numero, descricao):
         abort(409, "Esta operação já foi registrada. Atualize a comanda.")
 
 
-def novo_codigo():
-    return secrets.token_hex(10).upper()
+def codigo_evento(operacao):
+    mensagem = f"cervejaria/consulta/{UUID(str(operacao))}".encode()
+    return hmac.new(app.secret_key.encode(), mensagem, "sha256").hexdigest()[:20].upper()
+
+
+def codigo_formulario():
+    try:
+        return codigo_evento(request.form.get("operacao", ""))
+    except ValueError:
+        abort(400, "Operação inválida.")
 
 
 def acesso(numero, codigo):
@@ -263,13 +271,13 @@ def acesso(numero, codigo):
 @equipe
 def comandas(cur):
     if request.method == "POST":
-        codigo = novo_codigo()
+        codigo = codigo_formulario()
         cur.execute("""INSERT INTO comanda(cliente,mesa,id_funcionario,codigo_hash)
                        VALUES(%s,%s,%s,%s) RETURNING id_comanda""",
                     (campo("cliente", 100), campo("mesa", 30), g.funcionario["id_usuario"], hash_codigo(codigo)))
         numero = cur.fetchone()["id_comanda"]
         evento(cur, numero, "Abriu a comanda")
-        return acesso(numero, codigo)
+        return redirect(url_for("detalhe", numero=numero))
     historico = request.args.get("historico") == "1"
     cur.execute("""SELECT c.*,u.nome AS responsavel,coalesce(sum(i.quantidade),0) AS unidades,
                           coalesce(sum(i.quantidade*i.unitario),0) AS total
@@ -287,6 +295,24 @@ def itens_comanda(cur, numero):
     return itens, sum(i["subtotal"] for i in itens)
 
 
+@app.get("/equipe/comandas/<int:numero>/qr")
+@equipe
+def mostrar_qr(cur, numero):
+    cur.execute("""SELECT c.codigo_hash,e.operacao FROM comanda c
+                   JOIN comanda_evento e USING(id_comanda)
+                   WHERE c.id_comanda=%s AND c.situacao='Aberta'
+                   AND e.descricao IN ('Abriu a comanda','Substituiu o código do cliente')
+                   ORDER BY e.id_evento DESC LIMIT 1""", (numero,))
+    linha = cur.fetchone()
+    if not linha:
+        abort(404, "Acesso indisponível.")
+    codigo = codigo_evento(linha["operacao"])
+    if not hmac.compare_digest(hash_codigo(codigo), linha["codigo_hash"] or ""):
+        flash("O código anterior continua válido. Para mostrar um novo QR, use Mais opções e substitua o código.")
+        return redirect(url_for("detalhe", numero=numero))
+    return acesso(numero, codigo)
+
+
 @app.route("/equipe/comandas/<int:numero>", methods=["GET", "POST"])
 @equipe
 def detalhe(cur, numero):
@@ -300,7 +326,7 @@ def detalhe(cur, numero):
             abort(409, "Esta comanda já foi encerrada.")
         acao = campo("acao", 20, True)
         if acao == "codigo":
-            codigo = novo_codigo()
+            codigo = codigo_formulario()
             cur.execute("UPDATE comanda SET codigo_hash=%s WHERE id_comanda=%s", (hash_codigo(codigo), numero))
             evento(cur, numero, "Substituiu o código do cliente")
             return acesso(numero, codigo)
@@ -309,6 +335,8 @@ def detalhe(cur, numero):
                 motivo = campo("motivo", 200, True)
                 registro = "Cancelou a comanda: " + motivo
             else:
+                if request.form.get("total_exibido") != f"{total:.2f}":
+                    abort(409, "O total mudou. Volte à comanda e confira o pagamento.")
                 registro = "Registrou pagamento final de " + real(total)
             cur.execute("""UPDATE comanda SET situacao=%s, fechamento=now(),pago=%s WHERE id_comanda=%s""",
                         ("Fechada" if acao == "fechar" else "Cancelada", total if acao == "fechar" else None, numero))
@@ -318,6 +346,8 @@ def detalhe(cur, numero):
             produto = cur.fetchone()
             if not produto:
                 abort(409, "Produto indisponível.")
+            if "preco_exibido" in request.form and request.form["preco_exibido"] != str(produto["preco"]):
+                abort(409, "O preço mudou. Atualize a comanda para conferir o novo valor.")
             cur.execute("""INSERT INTO comanda_item(id_comanda,id_produto,nome,unitario)
                            VALUES(%s,%s,%s,%s) ON CONFLICT(id_comanda,id_produto,unitario)
                            DO UPDATE SET quantidade=comanda_item.quantidade+1
@@ -343,12 +373,15 @@ def detalhe(cur, numero):
         else:
             abort(400, "Ação inválida.")
         evento(cur, numero, registro)
-        return redirect(url_for("detalhe", numero=numero))
+        if request.headers.get("X-Consumo") != "parcial":
+            return redirect(url_for("detalhe", numero=numero))
+        itens, total = itens_comanda(cur, numero)
     cur.execute("SELECT id_produto,nome,preco,imagem IS NOT NULL AS foto FROM produto WHERE ativo ORDER BY nome")
     catalogo = cur.fetchall()
     cur.execute("""SELECT e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
                    ON e.id_funcionario=u.id_usuario WHERE id_comanda=%s ORDER BY id_evento DESC""", (numero,))
-    return render_template("detalhe.html", c=comanda, itens=itens, total=total, catalogo=catalogo, eventos=cur.fetchall())
+    pagina = "consumo.html" if request.headers.get("X-Consumo") == "parcial" else "detalhe.html"
+    return render_template(pagina, ativos={p["id_produto"]: p for p in catalogo}, c=comanda, itens=itens, total=total, catalogo=catalogo, eventos=cur.fetchall())
 
 
 @app.get("/")

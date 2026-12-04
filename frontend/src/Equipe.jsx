@@ -1,3 +1,4 @@
+import {Operacoes} from "./Balcao";
 import {Receber} from "./Caixa";
 import React, { useRef, useState } from "react";
 import { Campo, Form, Oculto, dinheiro, estado } from "./ui";
@@ -405,6 +406,7 @@ export function Detalhe(inicial) {
           <Receber saldo={dados.saldo} total={total}/>
         </>
       )}
+      <Operacoes {...dados}/>
       <details className="painel">
         <summary>Mais opções</summary>
         {aberta && (

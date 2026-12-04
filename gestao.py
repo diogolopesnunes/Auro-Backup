@@ -53,7 +53,7 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
         if g.funcionario["tipo"] != 2:
             abort(403)
         dia = data_valida(request.args["dia"]) if "dia" in request.args else datetime.now(fuso).date()
-        cur.execute("""SELECT count(*) AS quantidade, coalesce(sum(valor),0) AS recebido FROM pagamento
+        cur.execute("""SELECT count(*) FILTER(WHERE venda) AS quantidade, coalesce(sum(valor),0) AS recebido FROM lancamento_caixa
                        WHERE (recebido_em AT TIME ZONE %s)::date=%s""",(fuso.key,dia))
         resumo = cur.fetchone()
         inicio = data_valida(request.args.get("inicio", dia.isoformat()))

@@ -1,3 +1,4 @@
+import {Balcao} from "./Balcao";
 import {Caixa} from "./Caixa";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -7,7 +8,7 @@ import { Login, Comandas, Detalhe, Produtos, Acesso } from "./Equipe";
 import { estado, Form } from "./ui";
 const paginas = {
   administradores: Pessoas, ganhos: Ganhos,
-  caixa: Caixa, cliente: Cliente,
+  balcao: Balcao, caixa: Caixa, cliente: Cliente,
   login: Login,
   comandas: Comandas,
   detalhe: Detalhe,
@@ -21,7 +22,7 @@ const equipe = [
   "detalhe",
   "produtos",
   "acesso",
-  "administradores", "ganhos", "caixa",
+  "administradores", "ganhos", "caixa", "balcao",
 ].includes(estado.pagina);
 function App() {
   return (
@@ -35,6 +36,7 @@ function App() {
           {equipe && (
             <nav>
               <a href="/equipe">Comandas</a>
+              <a href="/equipe/balcao">Venda rápida</a>
               <a href="/equipe/caixa">Caixa</a>
               <a href="/equipe/produtos">Produtos</a>
               <a href="/equipe?historico=1">Histórico</a>

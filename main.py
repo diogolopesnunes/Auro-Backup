@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from flask import jsonify, get_flashed_messages
 from gestao import registrar_gestao
+from balcao import registrar_balcao
 from caixa import recebido, receber, registrar_caixa
 import click
 import psycopg2
@@ -250,9 +251,9 @@ def foto(cur, produto):
     return Response(bytes(linha["imagem"]), mimetype="image/jpeg")
 
 
-def evento(cur, numero, descricao):
+def evento(cur, numero, descricao, chave=None):
     try:
-        operacao = str(UUID(request.form.get("operacao", "")))
+        operacao = str(UUID(chave or request.form.get("operacao", "")))
     except ValueError:
         abort(400, "Operação inválida.")
     cur.execute("""INSERT INTO comanda_evento(id_comanda,id_funcionario,descricao,operacao)
@@ -416,9 +417,13 @@ def detalhe(cur, numero):
         itens, total = itens_comanda(cur, numero)
     cur.execute("SELECT id_produto,nome,preco,imagem IS NOT NULL AS foto FROM produto WHERE ativo ORDER BY nome")
     catalogo = cur.fetchall()
+    cur.execute("SELECT id_comanda,cliente FROM comanda WHERE situacao='Aberta' AND id_comanda<>%s ORDER BY cliente",(numero,))
+    destinos=cur.fetchall()
+    cur.execute("SELECT id_pagamento,forma_atual,restante FROM pagamento_atual WHERE id_comanda=%s ORDER BY id_pagamento",(numero,))
+    pagamentos=cur.fetchall()
     cur.execute("""SELECT e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
                    ON e.id_funcionario=u.id_usuario WHERE id_comanda=%s ORDER BY id_evento DESC""", (numero,))
-    return tela("detalhe", c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago, catalogo=catalogo, eventos=cur.fetchall())
+    return tela("detalhe", c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago if comanda["situacao"]=="Aberta" else 0, destinos=destinos, pagamentos=pagamentos, catalogo=catalogo, eventos=cur.fetchall())
 
 
 @app.get("/")
@@ -455,11 +460,12 @@ def consulta():
         itens, total = itens_comanda(cur, comanda["id_comanda"])
         pago = recebido(cur, comanda["id_comanda"])
         if request.headers.get("Accept") == "application/json":
-            return jsonify(c=comanda,pago=pago,saldo=total-pago,itens=[{k:i[k] for k in ("nome","quantidade","unitario","subtotal")} for i in itens],total=total)
+            return jsonify(c=comanda,pago=pago,saldo=total-pago if comanda["situacao"]=="Aberta" else 0,itens=[{k:i[k] for k in ("nome","quantidade","unitario","subtotal")} for i in itens],total=total)
         pagina = "resumo.html" if request.headers.get("X-Consulta") == "parcial" else "cliente_resumo.html"
-        return render_template(pagina, c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago)
+        return render_template(pagina, c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago if comanda["situacao"]=="Aberta" else 0)
 
 
+registrar_balcao(app, equipe, tela, evento, campo)
 registrar_caixa(app, equipe, tela)
 registrar_gestao(app, equipe, tela, campo, FUSO)
 

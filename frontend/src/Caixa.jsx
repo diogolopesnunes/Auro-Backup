@@ -23,15 +23,21 @@ export function Receber({saldo, total}) {
 }
 
 const formas = {pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"};
-export function Caixa({turnos}) {
+export function Caixa({turnos,movimentos}) {
   const aberto = turnos.find(t=>!t.fechamento);
   return <><h1>Caixa por turno</h1>
-    {!aberto && <Form><button name="acao" value="abrir">Abrir turno</button></Form>}
+    {!aberto && <Form className="campos"><Campo name="fundo" label="Fundo de troco inicial (R$)" type="number" min="0" step=".01" defaultValue="0" required/><button name="acao" value="abrir">Abrir turno</button></Form>}
     {turnos.map(t=><section className="painel" key={t.id_turno}>
       <h2>Turno {t.id_turno} · {t.fechamento?"Fechado":"Aberto"}</h2>
       <p>{new Date(t.abertura).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p>
-      {Object.entries(formas).map(([k,n])=><p key={k}>{n} · recebido {dinheiro(t["esperado_"+k])}
+      {Object.entries(formas).map(([k,n])=><p key={k}>{n} · esperado {dinheiro(t["esperado_"+k])}
         {t.fechamento && <> · conferido {dinheiro(t[k])} · diferença {dinheiro(t[k]-t["esperado_"+k])}</>}</p>)}
+      <p>Fundo de troco: {dinheiro(t.fundo)}</p>
+      {movimentos.filter(m=>m.id_turno===t.id_turno).map((m,i)=><p key={i}>{dinheiro(m.valor)} · {m.motivo} · {m.nome}</p>)}
+      {!t.fechamento && <details><summary>Entrada ou retirada da gaveta</summary><Form className="campos">
+        <Oculto nome="turno" valor={t.id_turno}/><label>Movimento<select name="acao"><option value="reforco">Reforço</option><option value="retirada">Retirada</option></select></label>
+        <Campo name="valor" label="Valor" type="number" step=".01" min=".01" required/>
+        <Campo name="motivo" label="Motivo" maxLength={200} required/><button>Registrar movimento</button></Form></details>}
       {!t.fechamento && <details><summary>Conferir e fechar turno</summary><Form className="campos">
         <Oculto nome="turno" valor={t.id_turno}/><Oculto nome="quantidade" valor={t.quantidade}/>
         {Object.entries(formas).map(([k,n])=><Campo key={k} label={n+" conferido (R$)"} name={k} type="number" min="0" step=".01" required/>)}

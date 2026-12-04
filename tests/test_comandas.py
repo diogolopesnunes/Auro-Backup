@@ -114,3 +114,32 @@ class AtendimentoTest(unittest.TestCase):
         turnos = self.equipe.get("/equipe/caixa",headers={"Accept":"application/json"}).json["dados"]["turnos"]
         self.assertEqual(turnos[0]["esperado_dinheiro"],"8.90")
         self.assertEqual(turnos[1]["esperado_pix"],"10.00")
+
+    def test_balcao_gaveta_e_devolucao(self):
+        from main import banco
+        def postar(rota, **dados):
+            return self.equipe.post(rota, data={"csrf":"teste","operacao":str(uuid4()),**dados})
+        postar("/equipe/caixa",acao="abrir",fundo="50")
+        postar("/equipe/caixa",acao="retirada",turno=1,valor="5",motivo="Cofre")
+        venda=postar("/equipe/balcao",q_1=2,total="37.80",forma="Dinheiro")
+        self.assertEqual(venda.status_code,302)
+        rota=venda.location+"/ajustar"
+        self.assertEqual(postar(rota,pagamento=1,forma="Pix",motivo="Correção").status_code,403)
+        with banco() as cur:
+            cur.execute("UPDATE usuario SET tipo=2 WHERE id_usuario=%s",(self.operador,))
+        self.assertEqual(postar(rota,pagamento=1,forma="Pix",motivo="Correção").status_code,302)
+        self.assertEqual(postar(rota,pagamento=1,forma="devolver",valor="10",confirmado="on",motivo="Devolução parcial").status_code,302)
+        turno=self.equipe.get("/equipe/caixa",headers={"Accept":"application/json"}).json["dados"]["turnos"][0]
+        self.assertEqual(turno["esperado_dinheiro"],"45.00")
+        self.assertEqual(turno["esperado_pix"],"27.80")
+
+    def test_transferir_sem_duplicar_consumo(self):
+        self.abrir()
+        self.abrir()
+        self.adicionar(self.equipe,str(uuid4()))
+        rota="/equipe/comandas/1/transferir"
+        dados=dict(csrf="teste",operacao=str(uuid4()),item=1,quantidade=1,destino=2)
+        self.assertEqual(self.equipe.post(rota,data=dados).status_code,302)
+        self.assertEqual(self.equipe.post(rota,data=dados).status_code,409)
+        destino=self.equipe.get("/equipe/comandas/2",headers={"Accept":"application/json"}).json["dados"]
+        self.assertEqual(destino["total"],"18.90")

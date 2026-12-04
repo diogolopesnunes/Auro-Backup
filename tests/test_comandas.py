@@ -35,6 +35,7 @@ class AtendimentoTest(unittest.TestCase):
         self.app = app
         with banco() as cur:
             cur.execute((Path(__file__).resolve().parents[1] / "database/cervejaria.sql").read_text())
+            cur.execute((Path(__file__).resolve().parents[1] / "database/migrations/002_nome_e_credito.sql").read_text())
             cur.execute("""INSERT INTO usuario(nome,email,cpf,senha,data_nascimento,tipo)
                            VALUES('Equipe','teste@example.test','00000000001','teste','1990-01-01',1)
                            RETURNING id_usuario""")
@@ -50,11 +51,11 @@ class AtendimentoTest(unittest.TestCase):
             sessao.update(funcionario=self.operador, csrf="teste")
         return cliente
 
-    def abrir(self):
-        resposta = self.equipe.post("/equipe", data={"csrf": "teste", "operacao": str(uuid4())})
+    def abrir(self, nome=None):
+        resposta = self.equipe.post("/equipe", data={"csrf": "teste", "cliente": nome or str(uuid4()), "operacao": str(uuid4())})
         self.assertEqual(resposta.status_code, 302)
-        resposta = self.equipe.get(resposta.location + "/qr")
-        return re.search(r"<code>([A-F0-9]+)</code>", resposta.text)[1]
+        resposta = self.equipe.get(resposta.location + "/qr", headers={"Accept":"application/json"})
+        return resposta.json["dados"]["codigo"]
 
     def adicionar(self, cliente, operacao):
         return cliente.post("/equipe/comandas/1", data={
@@ -88,3 +89,32 @@ class AtendimentoTest(unittest.TestCase):
         self.assertEqual(self.adicionar(self.publico, str(uuid4())), 403)
         self.equipe.post("/equipe/comandas/1", data={"csrf": "teste", "acao": "codigo", "operacao": str(uuid4())})
         self.assertEqual(self.consultar(primeiro).status_code, 404)
+
+    def test_nome_publico_e_duplicidade(self):
+        self.abrir("João da Mesa")
+        self.assertEqual(self.publico.post("/consulta", data={"nome":"joão  da mesa"}).status_code, 200)
+        self.assertEqual(self.publico.post("/consulta", data={"nome":"João"}).status_code, 404)
+        for nome, status in [(" JOÃO DA MESA ",409),("   ",400)]:
+            self.assertEqual(self.equipe.post("/equipe", data={"cliente":nome,"csrf":"teste",
+                             "operacao":str(uuid4())}).status_code,status)
+
+    def test_credito_com_arredondamento_e_reenvio(self):
+        def acao(**dados):
+            return self.equipe.post("/equipe/credito", data={"csrf":"teste",**dados},
+                                    headers={"Accept":"application/json"})
+        acao(acao="movimento",natureza="Receita",valor="600",tomador="Teste",descricao="Receita mensal",
+             fixa="on",data="2020-01-01",operacao=str(uuid4()))
+        acao(acao="movimento",natureza="Despesa",valor="100",tomador="Teste",descricao="Despesa mensal",
+             fixa="on",data="2020-01-01",operacao=str(uuid4()))
+        acao(acao="taxa",taxa="0")
+        dados = dict(tomador="Teste",principal="100",saldo="",quantidade="3")
+        previa = acao(acao="simular",**dados).json["dados"]["previa"]
+        self.assertEqual(previa["saldo"], "500.00")
+        self.assertEqual((previa["parcela"],previa["ultima"]),("33.33","33.34"))
+        contrato = dict(acao="contratar",id_taxa=previa["id_taxa"],operacao=str(uuid4()),**dados)
+        for _ in range(2):
+            self.assertEqual(acao(**contrato).status_code,302)
+        acao(acao="receber",contrato="1",numero="1")
+        parcelas = self.equipe.get("/equipe/credito",headers={"Accept":"application/json"}).json["dados"]["parcelas"]
+        self.assertEqual(len(parcelas),3)
+        self.assertTrue(parcelas[0]["pago_em"])

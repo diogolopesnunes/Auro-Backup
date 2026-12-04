@@ -11,6 +11,8 @@ from functools import wraps
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
+from flask import jsonify, get_flashed_messages
+from credito import registrar_credito
 import click
 import psycopg2
 import qrcode
@@ -73,6 +75,16 @@ def formularios():
     return dict(csrf=lambda: session.setdefault("csrf", secrets.token_urlsafe(32)), uuid=uuid4)
 
 
+def tela(pagina, **dados):
+    interno = request.path.startswith("/equipe")
+    estado = dict(pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
+                  admin=bool(getattr(g, "funcionario", {}).get("tipo") == 1),
+                  csrf=session.setdefault("csrf", secrets.token_urlsafe(32)) if interno else None)
+    if request.headers.get("Accept") == "application/json":
+        return jsonify(estado)
+    return render_template("react.html", estado=estado)
+
+
 @app.before_request
 def proteger_formulario():
     if request.method == "POST" and request.endpoint != "consulta":
@@ -96,7 +108,7 @@ def privacidade(res):
 @app.errorhandler(413)
 @app.errorhandler(429)
 def falha(err):
-    return render_template("erro.html", mensagem=err.description), err.code
+    return tela("erro", mensagem=err.description), err.code
 
 
 def equipe(func):
@@ -164,7 +176,7 @@ def login():
                     session["funcionario"] = conta["id_usuario"]
                     return redirect(url_for("comandas"))
         flash("CPF ou senha inválidos para o atendimento.")
-    return render_template("login_equipe.html")
+    return tela("login")
 
 
 @app.post("/equipe/sair")
@@ -206,7 +218,7 @@ def produtos(cur):
     cur.execute("""SELECT id_produto,nome,preco,descricao,ativo,imagem IS NOT NULL AS foto FROM produto
                    WHERE (ativo OR %s) AND nome ILIKE %s ORDER BY ativo DESC,nome,id_produto""",
                 (admin, "%" + busca + "%"))
-    return render_template("produtos.html", produtos=cur.fetchall(), admin=admin, busca=busca)
+    return tela("produtos", produtos=cur.fetchall(), admin=admin, busca=busca)
 
 
 def imagem_enviada():
@@ -263,7 +275,7 @@ def acesso(numero, codigo):
     link = url_for("cliente", _external=True) + "#" + codigo
     qr = io.BytesIO()
     qrcode.make(link).save(qr, format="PNG")
-    return render_template("acesso.html", numero=numero, codigo=codigo,
+    return tela("acesso", numero=numero, codigo=codigo,
                            qr=base64.b64encode(qr.getvalue()).decode(), link=link)
 
 
@@ -272,10 +284,14 @@ def acesso(numero, codigo):
 def comandas(cur):
     if request.method == "POST":
         codigo = codigo_formulario()
-        cur.execute("""INSERT INTO comanda(cliente,mesa,id_funcionario,codigo_hash)
-                       VALUES(%s,%s,%s,%s) RETURNING id_comanda""",
-                    (campo("cliente", 100), campo("mesa", 30), g.funcionario["id_usuario"], hash_codigo(codigo)))
-        numero = cur.fetchone()["id_comanda"]
+        nome = " ".join(campo("cliente", 100, True).split())
+        cur.execute("""INSERT INTO comanda(nome_publico,cliente,mesa,id_funcionario,codigo_hash)
+                       VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id_comanda""",
+                    (nome, nome, campo("mesa", 30), g.funcionario["id_usuario"], hash_codigo(codigo)))
+        nova = cur.fetchone()
+        if not nova:
+            abort(409, "Esse nome já está em uso. Acrescente a mesa ou um apelido.")
+        numero = nova["id_comanda"]
         evento(cur, numero, "Abriu a comanda")
         return redirect(url_for("detalhe", numero=numero))
     historico = request.args.get("historico") == "1"
@@ -285,7 +301,7 @@ def comandas(cur):
                    LEFT JOIN comanda_item i USING(id_comanda)
                    WHERE (c.situacao <> 'Aberta') = %s
                    GROUP BY c.id_comanda,u.nome ORDER BY c.id_comanda DESC""", (historico,))
-    return render_template("comandas.html", comandas=cur.fetchall(), historico=historico)
+    return tela("comandas", comandas=cur.fetchall(), historico=historico)
 
 
 def itens_comanda(cur, numero):
@@ -325,6 +341,14 @@ def detalhe(cur, numero):
         if comanda["situacao"] != "Aberta":
             abort(409, "Esta comanda já foi encerrada.")
         acao = campo("acao", 20, True)
+        if acao == "nome":
+            nome = " ".join(campo("cliente",100,True).split())
+            try:
+                cur.execute("UPDATE comanda SET nome_publico=%s,cliente=%s WHERE id_comanda=%s", (nome,nome,numero))
+            except psycopg2.errors.UniqueViolation:
+                abort(409, "Nome já em uso.")
+            evento(cur,numero,"Atualizou o nome público da comanda")
+            return redirect(url_for("detalhe", numero=numero))
         if acao == "codigo":
             codigo = codigo_formulario()
             cur.execute("UPDATE comanda SET codigo_hash=%s WHERE id_comanda=%s", (hash_codigo(codigo), numero))
@@ -380,13 +404,12 @@ def detalhe(cur, numero):
     catalogo = cur.fetchall()
     cur.execute("""SELECT e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
                    ON e.id_funcionario=u.id_usuario WHERE id_comanda=%s ORDER BY id_evento DESC""", (numero,))
-    pagina = "consumo.html" if request.headers.get("X-Consumo") == "parcial" else "detalhe.html"
-    return render_template(pagina, ativos={p["id_produto"]: p for p in catalogo}, c=comanda, itens=itens, total=total, catalogo=catalogo, eventos=cur.fetchall())
+    return tela("detalhe", c=comanda, itens=itens, total=total, catalogo=catalogo, eventos=cur.fetchall())
 
 
 @app.get("/")
 def cliente():
-    return render_template("cliente.html")
+    return tela("cliente")
 
 
 @app.post("/consulta")
@@ -397,18 +420,32 @@ def consulta():
                        AND inicio > now()-interval '1 minute'""", (chave_tentativa("consulta"),))
         if cur.fetchone():
             return "Aguarde um minuto para tentar novamente.", 429
-        cur.execute("""SELECT id_comanda,cliente,mesa,situacao,abertura,fechamento FROM comanda
-                       WHERE codigo_hash=%s AND (fechamento IS NULL OR fechamento > now()-interval '5 minutes')
-                       FOR SHARE""", (hash_codigo(codigo),))
+        colunas = "SELECT id_comanda,cliente,mesa,situacao,abertura,fechamento FROM comanda "
+        vinculo = session.get("comanda_publica", {})
+        continuidade = vinculo.get("id") and str(vinculo["id"]) == request.form.get("numero")
+        if codigo:
+            cur.execute(colunas + """WHERE codigo_hash=%s AND
+                        (fechamento IS NULL OR fechamento > now()-interval '5 minutes') FOR SHARE""", (hash_codigo(codigo),))
+        else:
+            nome = " ".join(campo("nome",100,True).split())
+            cur.execute(colunas + """WHERE lower(nome_publico)=lower(%s) AND (situacao='Aberta' OR (%s AND fechamento>now()-interval '5 minutes'))
+                        AND (%s IS NULL OR id_comanda=%s) FOR SHARE""",
+                        (nome,bool(continuidade),request.form.get("numero",type=int),request.form.get("numero",type=int)))
         comanda = cur.fetchone()
         if not comanda:
             permitido = limitar(cur, "consulta", 20)
-            return ("Código inválido ou expirado." if permitido else "Aguarde um minuto para tentar novamente.",
+            return (("Código inválido ou expirado." if codigo else "Nenhuma comanda aberta com esse nome.") if permitido else "Aguarde um minuto para tentar novamente.",
                     404 if permitido else 429)
+        if not codigo and not continuidade:
+            session["comanda_publica"] = {"id": comanda["id_comanda"]}
         itens, total = itens_comanda(cur, comanda["id_comanda"])
+        if request.headers.get("Accept") == "application/json":
+            return jsonify(c=comanda,itens=[{k:i[k] for k in ("nome","quantidade","unitario","subtotal")} for i in itens],total=total)
         pagina = "resumo.html" if request.headers.get("X-Consulta") == "parcial" else "cliente_resumo.html"
         return render_template(pagina, c=comanda, itens=itens, total=total)
 
+
+registrar_credito(app, equipe, tela, campo)
 
 if __name__ == "__main__":
     app.run()

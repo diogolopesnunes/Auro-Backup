@@ -4,7 +4,7 @@
 
 | Área | Entrada | Operações |
 |---|---|---|
-| Cliente | Página inicial ou QR Code | Consultar exclusivamente a comanda associada ao código, sem cadastro |
+| Cliente | Página inicial ou QR Code | Consultar a comanda pelo nome exato, código ou QR, sem cadastro |
 | Funcionário | Acesso direto em `/equipe` | Abrir, lançar, reduzir e remover itens, fechar, cancelar, reemitir acesso e consultar histórico |
 | Administrador | Mesmo painel da equipe | Operações de atendimento e manutenção do catálogo |
 
@@ -14,7 +14,7 @@ O layout público tem cabeçalho próprio, sem navegação de equipe. A página 
 
 Nome e preço são obrigatórios. O preço aceita zero e até duas casas decimais. Descrição e foto são opcionais. A busca inclui produtos desativados para administradores. A desativação preserva os lançamentos e impede novas inclusões. Na Vercel, o disco da instância não é um armazenamento compartilhado durável. A imagem validada é redimensionada, convertida em JPEG e persistida no PostgreSQL junto ao produto.
 
-O número da comanda é o próprio identificador, exibido com pelo menos quatro dígitos. Cliente e mesa são campos livres e opcionais. Uma mesa pode ter várias comandas individuais. O painel mostra o número de comandas abertas e o total em consumo. Cada cartão informa quantidade de unidades, total, abertura e responsável.
+O número da comanda é o próprio identificador, exibido com pelo menos quatro dígitos. O nome da comanda é obrigatório e único entre as abertas. A mesa é opcional. Uma mesa pode ter várias comandas individuais. O painel mostra o número de comandas abertas e o total em consumo. Cada cartão informa quantidade de unidades, total, abertura e responsável.
 
 Cada seleção de produto acrescenta uma unidade ao preço vigente. A linha guarda nome e preço no primeiro lançamento. Uma mudança de preço abre outra linha quando o produto volta a ser lançado. A redução remove uma unidade, e a remoção integral exige motivo. O total vem da soma dos subtotais em NUMERIC, dentro da mesma transação que lê ou altera a comanda. Alterações concorrentes são serializadas por comanda e o identificador de operação impede que o reenvio de um formulário duplique o lançamento.
 
@@ -57,3 +57,5 @@ A interface mantém o logotipo Auro, a paleta verde e os cartões arredondados. 
 A abertura leva diretamente ao consumo. A busca de comandas aceita mesa, cliente ou número. O catálogo permite vários lançamentos seguidos, e os controles de cada linha atualizam a quantidade e o total após a confirmação do servidor. No celular, o rodapé mantém o total e o botão de adicionar produto à mão. O funcionário confirma o preço atual ao acrescentar uma unidade a uma linha de preço antigo. No fechamento, o servidor verifica se o total exibido ainda corresponde ao consumo.
 
 A equipe pode reapresentar o QR das novas comandas. O código é derivado por HMAC da chave da aplicação e do UUID do evento de abertura ou reemissão. A consulta pública continua validando o hash no banco. Códigos emitidos pela versão anterior, ou antes de trocar a SECRET_KEY, continuam funcionando até expirar ou serem substituídos. Para mostrar um novo QR nesses casos, a equipe confirma a substituição em Mais opções.
+
+A consulta por nome está disponível para novas comandas e para antigas com nome público definido pela equipe. O gerenciamento de crédito administrativo e a preparação de produção estão descritos no README.

@@ -158,13 +158,11 @@ export function Produtos({ produtos, admin, busca }) {
       <div className="grade produtos-grade">
         {produtos.map((p) => (
           <article className="painel produto-card" key={p.id_produto}>
-            {p.foto && (
-              <img
+            <img
                 alt=""
                 className="foto"
-                src={"/equipe/produtos/" + p.id_produto + "/imagem"}
+                src={p.foto ? "/equipe/produtos/" + p.id_produto + "/imagem" : "/recursos/produto-placeholder.png"}
               />
-            )}
             <h2>{p.nome}</h2>
             <b>{dinheiro(p.preco)}</b>
             <p>{p.descricao}</p>
@@ -376,13 +374,11 @@ export function Detalhe(inicial) {
               .filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase()))
               .map((p) => (
                 <div className="lancamento" key={p.id_produto}>
-                  {p.foto && (
-                    <img
+                  <img
                       width="44"
                       alt=""
-                      src={"/equipe/produtos/" + p.id_produto + "/imagem"}
+                      src={p.foto ? "/equipe/produtos/" + p.id_produto + "/imagem" : "/recursos/produto-placeholder.png"}
                     />
-                  )}
                   <div>
                     <b>{p.nome}</b>
                     <small>

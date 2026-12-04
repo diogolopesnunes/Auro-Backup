@@ -1,0 +1,16 @@
+{% extends "equipe.html" %}
+{% from "forms.html" import seguranca with context %}
+{% block titulo %}{{ 'Histórico' if historico else 'Atendimento' }}{% endblock %}
+{% block corpo %}
+<div class="capa"><h1>{{ 'Histórico de comandas' if historico else 'Atendimento' }}</h1>
+{% if not historico %}<p>{{ comandas|length }} comanda(s) aberta(s) · {{ comandas|sum(attribute='total')|real }} em consumo</p>{% endif %}</div>
+{% if not historico %}<details class="painel"><summary>Abrir nova comanda</summary><form method="post" class="campos">{{ seguranca() }}
+<label>Cliente (opcional)<input name="cliente" maxlength="100" placeholder="Nome do cliente"></label>
+<label>Mesa (opcional)<input name="mesa" maxlength="30" placeholder="Ex. 08"></label><button>Abrir comanda</button></form></details>{% endif %}
+<h2>{{ 'Comandas encerradas' if historico else 'Comandas abertas' }}</h2>
+<div class="grade">{% for c in comandas %}
+<a class="painel cartao" href="{{ url_for('detalhe', numero=c.id_comanda) }}">
+<div class="linha"><b>#{{ '%04d'|format(c.id_comanda) }}</b><span class="situacao">{{ c.situacao }}</span></div>
+<h3>{{ c.cliente or 'Comanda avulsa' }}</h3>{% if c.mesa %}<p>Mesa {{ c.mesa }}</p>{% endif %}
+<small>{{ c.abertura|horario }} · {{ c.responsavel }}</small><div class="total"><span>{{ c.unidades }} un.</span><b>{{ c.total|real }}</b></div></a>
+{% else %}<p>Nenhuma comanda {{ 'encerrada' if historico else 'aberta' }}.</p>{% endfor %}</div>{% endblock %}

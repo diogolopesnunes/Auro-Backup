@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block nav %}
+<nav aria-label="Atendimento">
+  <a href="{{ url_for('comandas') }}">Comandas</a><a href="{{ url_for('produtos') }}">Produtos</a>
+  <a href="{{ url_for('comandas', historico=1) }}">Histórico</a>
+  <form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="texto">Sair</button></form>
+</nav>
+{% endblock %}

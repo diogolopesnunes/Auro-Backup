@@ -1,0 +1,24 @@
+{% extends "equipe.html" %}
+{% from "forms.html" import seguranca with context %}
+{% block titulo %}Comanda {{ c.id_comanda }}{% endblock %}
+{% block corpo %}
+<h1>Detalhes do atendimento</h1><div class="colunas"><div>
+{% include "resumo.html" %}
+{% if c.situacao == 'Aberta' %}
+<section class="painel"><h2>Ajustar lançamentos</h2>
+{% for i in itens %}<details><summary>{{ i.nome }} · {{ i.quantidade }} × {{ i.unitario|real }}</summary>
+{% if i.quantidade > 1 %}<form method="post">{{ seguranca() }}<input name="item" type="hidden" value="{{ i.id_comanda_item }}"><button class="secundario" name="acao" value="reduzir">Reduzir uma unidade</button></form>{% endif %}
+<form method="post" class="campos">{{ seguranca() }}<input name="item" type="hidden" value="{{ i.id_comanda_item }}"><label>Motivo da remoção<input required maxlength="200" name="motivo"></label><button class="perigo" name="acao" value="remover">Remover item</button></form></details>{% else %}<p>Nenhum lançamento para ajustar.</p>{% endfor %}</section>
+{% endif %}
+<details class="painel"><summary>Histórico do atendimento</summary><ul>{% for e in eventos %}<li><div>{{ e.descricao }}<small>{{ e.nome }} · {{ e.data|horario }}</small></div></li>{% endfor %}</ul></details></div>
+{% if c.situacao == 'Aberta' %}<div>
+<section class="painel"><h2>Lançar produto</h2>
+{% for p in catalogo %}<form method="post" class="lancamento">{{ seguranca() }}<input type="hidden" name="produto" value="{{ p.id_produto }}">
+{% if p.foto %}<img width="44" height="44" src="{{ url_for('foto',produto=p.id_produto) }}" alt="">{% endif %}
+<div><strong>{{ p.nome }}</strong><small>{{ p.preco|real }}</small></div><button name="acao" value="adicionar" aria-label="Adicionar {{ p.nome }}">+ 1</button></form>
+{% else %}<p>Nenhum produto ativo no catálogo.</p>{% endfor %}</section>
+<details class="painel"><summary>Acesso do cliente</summary><form method="post">{{ seguranca() }}<p>O código anterior expira quando você emitir outro.</p><button name="acao" value="codigo">Gerar novo código e QR</button></form></details>
+<details class="painel"><summary>Encerrar atendimento</summary>
+<form method="post">{{ seguranca() }}<button name="acao" value="fechar">Confirmar pagamento de {{ total|real }} e fechar</button></form>
+<form method="post" class="campos">{{ seguranca() }}<label>Motivo do cancelamento<input required name="motivo" maxlength="200"></label><button class="perigo" name="acao" value="cancelar">Cancelar comanda</button></form></details>
+</div>{% endif %}</div>{% endblock %}

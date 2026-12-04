@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Minha comanda{% endblock %}
+{% block corpo %}
+<section class="consulta">
+  <div class="capa"><h1>Minha comanda</h1><p>Acompanhe seu consumo na cervejaria.</p></div>
+  <div class="painel"><form id="consulta" class="campos" method="post" action="{{ url_for('consulta') }}">
+    <label>Código da comanda<input name="codigo" id="codigo" required maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código entregue pela equipe"></label>
+    <button>Consultar comanda</button>
+  </form><p id="aviso" role="status"></p></div>
+  <div id="resultado"></div>
+</section>
+<script src="{{ url_for('static', filename='consulta.js') }}" defer></script>
+{% endblock %}

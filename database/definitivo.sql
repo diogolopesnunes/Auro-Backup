@@ -132,4 +132,7 @@ CREATE VIEW pagamento_atual AS
  p.valor-coalesce((SELECT sum(a.valor) FROM ajuste_pagamento a WHERE a.id_pagamento=p.id_pagamento AND a.nova IS NULL),0) AS restante
  FROM pagamento p;
 
+-- Origem: migrations/006_remover_nascimento.sql
+ALTER TABLE usuario DROP COLUMN IF EXISTS data_nascimento;
+
 COMMIT;

@@ -35,8 +35,8 @@ class AtendimentoTest(unittest.TestCase):
         self.app = app
         with banco() as cur:
             cur.execute((Path(__file__).resolve().parents[1] / "database/definitivo.sql").read_text())
-            cur.execute("""INSERT INTO usuario(nome,email,cpf,senha,data_nascimento,tipo)
-                           VALUES('Equipe','teste@example.test','00000000001','teste','1990-01-01',1)
+            cur.execute("""INSERT INTO usuario(nome,email,cpf,senha,tipo)
+                           VALUES('Equipe','teste@example.test','00000000001','teste',1)
                            RETURNING id_usuario""")
             self.operador = cur.fetchone()["id_usuario"]
             cur.execute("INSERT INTO produto(nome,preco) VALUES ('Heineken',18.90) RETURNING id_produto")

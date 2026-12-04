@@ -23,8 +23,7 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
             abort(403)
         if request.method == "POST":
             editar = bool(request.form.get("id"))
-            dados = (campo("nome",150,True), campo("cpf",11,True), campo("email",254,True),
-                     data_valida(request.form.get("nascimento")))
+            dados = (campo("nome",150,True), campo("cpf",11,True), campo("email",254,True))
             senha = request.form.get("senha","")
             if not re.fullmatch(r"[0-9]{11}", dados[1]) or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", dados[2]):
                 abort(400,"Confira CPF e e-mail.")
@@ -33,18 +32,18 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
             segredo = generate_password_hash(senha).decode() if senha else None
             try:
                 if editar:
-                    cur.execute("""UPDATE usuario SET nome=%s,cpf=%s,email=%s,data_nascimento=%s,
+                    cur.execute("""UPDATE usuario SET nome=%s,cpf=%s,email=%s,
                                 senha=coalesce(%s,senha) WHERE id_usuario=%s AND tipo=1""",
                                 (*dados,segredo,request.form.get("id",type=int)))
                     if not cur.rowcount:
                         abort(404)
                 else:
-                    cur.execute("""INSERT INTO usuario(nome,cpf,email,data_nascimento,senha,tipo,atendimento)
-                                VALUES(%s,%s,%s,%s,%s,1,true)""",(*dados,segredo))
+                    cur.execute("""INSERT INTO usuario(nome,cpf,email,senha,tipo,atendimento)
+                                VALUES(%s,%s,%s,%s,1,true)""",(*dados,segredo))
             except UniqueViolation:
                 abort(409,"CPF ou e-mail já cadastrado.")
             return redirect(request.path)
-        cur.execute("SELECT id_usuario,nome,cpf,email,data_nascimento::text FROM usuario WHERE tipo=1 ORDER BY nome")
+        cur.execute("SELECT id_usuario,nome,cpf,email,tipo,situacao FROM usuario WHERE tipo IN (1,2) OR atendimento ORDER BY lower(nome),id_usuario")
         return tela("administradores", contas=cur.fetchall())
 
     @app.get("/equipe/ganhos")

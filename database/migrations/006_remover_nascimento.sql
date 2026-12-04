@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE usuario DROP COLUMN IF EXISTS data_nascimento;
+COMMIT;

@@ -53,16 +53,15 @@ def marca(arquivo):
 @click.option("--nome", prompt=True)
 @click.option("--cpf", prompt=True)
 @click.option("--email", prompt=True)
-@click.option("--nascimento", prompt="Nascimento (AAAA-MM-DD)")
 @click.password_option()
-def criar_funcionario(nome, cpf, email, nascimento, password, perfil_equipe, administrador):
+def criar_funcionario(nome, cpf, email, password, perfil_equipe, administrador):
     """Provisiona uma conta da equipe, inclusive o primeiro administrador."""
     if not re.fullmatch(r"[0-9]{11}", cpf) or len(password) < 8 or len(password.encode()) > 72:
         raise click.ClickException("Informe CPF com 11 dígitos e senha de 8 caracteres a 72 bytes.")
     with banco() as cur:
-        cur.execute("""INSERT INTO usuario (nome,cpf,email,data_nascimento,senha,tipo,atendimento)
-                       VALUES (%s,%s,%s,%s,%s,%s,true)""",
-                    (nome, cpf, email, nascimento, generate_password_hash(password).decode(), 2 if administrador else int(perfil_equipe)))
+        cur.execute("""INSERT INTO usuario (nome,cpf,email,senha,tipo,atendimento)
+                       VALUES (%s,%s,%s,%s,%s,true)""",
+                    (nome, cpf, email, generate_password_hash(password).decode(), 2 if administrador else int(perfil_equipe)))
 
 
 @app.template_filter("real")

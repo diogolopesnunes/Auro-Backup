@@ -153,9 +153,9 @@ export function Produtos({ produtos, admin, busca }) {
         <Campo label="Buscar por nome" name="busca" defaultValue={busca} />
         <button>Buscar</button>
       </form>
-      <div className="grade">
+      <div className="grade produtos-grade">
         {produtos.map((p) => (
-          <article className="painel" key={p.id_produto}>
+          <article className="painel produto-card" key={p.id_produto}>
             {p.foto && (
               <img
                 alt=""

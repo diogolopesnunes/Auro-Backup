@@ -1,19 +1,17 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import Cliente from "./Cliente";
-import { Administradores, Financeiro } from "./Gestao";
-import Credito from "./Credito";
+import { Pessoas, Ganhos } from "./Gestao";
 import { Login, Comandas, Detalhe, Produtos, Acesso } from "./Equipe";
 import { estado, Form } from "./ui";
 const paginas = {
-  administradores: Administradores, financeiro: Financeiro,
+  administradores: Pessoas, ganhos: Ganhos,
   cliente: Cliente,
   login: Login,
   comandas: Comandas,
   detalhe: Detalhe,
   produtos: Produtos,
   acesso: Acesso,
-  credito: Credito,
   erro: ({ mensagem }) => <p role="alert">{mensagem}</p>,
 };
 const Pagina = paginas[estado.pagina];
@@ -22,7 +20,7 @@ const equipe = [
   "detalhe",
   "produtos",
   "acesso",
-  "credito", "administradores", "financeiro",
+  "administradores", "ganhos",
 ].includes(estado.pagina);
 function App() {
   return (
@@ -38,8 +36,8 @@ function App() {
               <a href="/equipe">Comandas</a>
               <a href="/equipe/produtos">Produtos</a>
               <a href="/equipe?historico=1">Histórico</a>
-              {estado.desenvolvedor && <a href="/equipe/administradores">Administradores</a>}
-              {estado.admin && <a href="/equipe/credito">Crédito</a>}
+              {estado.administrador && <a href="/equipe/pessoas">Equipe</a>}
+              {estado.administrador && <a href="/equipe/ganhos">Ganhos</a>}
               <Form action="/equipe/sair">
                 <button className="texto">Sair</button>
               </Form>

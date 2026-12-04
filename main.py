@@ -12,7 +12,6 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from flask import jsonify, get_flashed_messages
-from credito import registrar_credito
 from gestao import registrar_gestao
 import click
 import psycopg2
@@ -45,21 +44,21 @@ def marca(arquivo):
 
 
 @app.cli.command("criar-funcionario")
-@click.option("--desenvolvedor", is_flag=True)
-@click.option("--admin", is_flag=True, help="Permite gerenciar o catálogo.")
+@click.option("--administrador", "--desenvolvedor", is_flag=True)
+@click.option("--equipe", "--admin", "perfil_equipe", is_flag=True, help="Permite gerenciar o catálogo.")
 @click.option("--nome", prompt=True)
 @click.option("--cpf", prompt=True)
 @click.option("--email", prompt=True)
 @click.option("--nascimento", prompt="Nascimento (AAAA-MM-DD)")
 @click.password_option()
-def criar_funcionario(nome, cpf, email, nascimento, password, admin, desenvolvedor):
+def criar_funcionario(nome, cpf, email, nascimento, password, perfil_equipe, administrador):
     """Provisiona uma conta da equipe, inclusive o primeiro administrador."""
     if not re.fullmatch(r"[0-9]{11}", cpf) or len(password) < 8 or len(password.encode()) > 72:
         raise click.ClickException("Informe CPF com 11 dígitos e senha de 8 caracteres a 72 bytes.")
     with banco() as cur:
         cur.execute("""INSERT INTO usuario (nome,cpf,email,data_nascimento,senha,tipo,atendimento)
                        VALUES (%s,%s,%s,%s,%s,%s,true)""",
-                    (nome, cpf, email, nascimento, generate_password_hash(password).decode(), 2 if desenvolvedor else int(admin)))
+                    (nome, cpf, email, nascimento, generate_password_hash(password).decode(), 2 if administrador else int(perfil_equipe)))
 
 
 @app.template_filter("real")
@@ -81,7 +80,7 @@ def tela(pagina, **dados):
     interno = request.path.startswith("/equipe")
     estado = dict(pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
                   admin=bool(getattr(g, "funcionario", {}).get("tipo") in (1, 2)),
-                  desenvolvedor=getattr(g, "funcionario", {}).get("tipo") == 2,
+                  administrador=getattr(g, "funcionario", {}).get("tipo") == 2,
                   csrf=session.setdefault("csrf", secrets.token_urlsafe(32)) if interno else None)
     if request.headers.get("Accept") == "application/json":
         return jsonify(estado)
@@ -177,7 +176,7 @@ def login():
                                     (generate_password_hash(senha).decode(), conta["id_usuario"]))
                     session.clear()
                     session["funcionario"] = conta["id_usuario"]
-                    return redirect(url_for("comandas"))
+                    return redirect(url_for("ganhos" if conta["tipo"] == 2 else "comandas"))
         flash("CPF ou senha inválidos para o atendimento.")
     return tela("login")
 
@@ -194,7 +193,7 @@ def produtos(cur):
     admin = g.funcionario["tipo"] in (1, 2)
     if request.method == "POST":
         if not admin:
-            abort(403, "Somente administradores editam o catálogo.")
+            abort(403, "A edição do catálogo exige o perfil Equipe ou Administrador.")
         identificador = request.form.get("produto", type=int)
         if request.form.get("acao") == "situacao":
             cur.execute("UPDATE produto SET ativo=%s WHERE id_produto=%s",
@@ -448,8 +447,7 @@ def consulta():
         return render_template(pagina, c=comanda, itens=itens, total=total)
 
 
-registrar_credito(app, equipe, tela, campo)
-registrar_gestao(app, equipe, tela, campo)
+registrar_gestao(app, equipe, tela, campo, FUSO)
 
 if __name__ == "__main__":
     app.run()

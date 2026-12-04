@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from flask import jsonify, get_flashed_messages
 from gestao import registrar_gestao
+from caixa import recebido, receber, registrar_caixa
 import click
 import psycopg2
 import qrcode
@@ -339,6 +340,7 @@ def detalhe(cur, numero):
     if not comanda:
         abort(404, "Comanda não encontrada.")
     itens, total = itens_comanda(cur, numero)
+    pago = recebido(cur, numero)
     if request.method == "POST":
         if comanda["situacao"] != "Aberta":
             abort(409, "Esta comanda já foi encerrada.")
@@ -356,12 +358,20 @@ def detalhe(cur, numero):
             cur.execute("UPDATE comanda SET codigo_hash=%s WHERE id_comanda=%s", (hash_codigo(codigo), numero))
             evento(cur, numero, "Substituiu o código do cliente")
             return acesso(numero, codigo)
-        if acao in ("fechar", "cancelar"):
+        if acao == "receber":
+            if request.form.get("saldo") != f"{total-pago:.2f}":
+                abort(409, "O saldo mudou. Confira a comanda.")
+            registro = receber(cur, numero, total-pago)
+            if "encerrar" in request.form and recebido(cur, numero) == total:
+                cur.execute("UPDATE comanda SET situacao='Fechada', fechamento=clock_timestamp(), pago=%s WHERE id_comanda=%s",(total,numero))
+        elif acao in ("fechar", "cancelar"):
             if acao == "cancelar":
                 motivo = campo("motivo", 200, True)
+                if pago:
+                    abort(409, "Comanda com pagamento registrado.")
                 registro = "Cancelou a comanda: " + motivo
             else:
-                if request.form.get("total_exibido") != f"{total:.2f}":
+                if pago != total or request.form.get("total_exibido") != f"{total:.2f}":
                     abort(409, "O total mudou. Volte à comanda e confira o pagamento.")
                 registro = "Registrou pagamento final de " + real(total)
             cur.execute("""UPDATE comanda SET situacao=%s, fechamento=now(),pago=%s WHERE id_comanda=%s""",
@@ -386,6 +396,8 @@ def detalhe(cur, numero):
             item = next((i for i in itens if i["id_comanda_item"] == request.form.get("item", type=int)), None)
             if not item:
                 abort(409, "Item indisponível.")
+            if total - (item["unitario"] if acao == "reduzir" else item["subtotal"]) < pago:
+                abort(409, "O consumo ficaria abaixo do valor já pago.")
             if acao == "reduzir":
                 if item["quantidade"] == 1:
                     abort(400, "Use Remover para excluir a última unidade.")
@@ -406,7 +418,7 @@ def detalhe(cur, numero):
     catalogo = cur.fetchall()
     cur.execute("""SELECT e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
                    ON e.id_funcionario=u.id_usuario WHERE id_comanda=%s ORDER BY id_evento DESC""", (numero,))
-    return tela("detalhe", c=comanda, itens=itens, total=total, catalogo=catalogo, eventos=cur.fetchall())
+    return tela("detalhe", c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago, catalogo=catalogo, eventos=cur.fetchall())
 
 
 @app.get("/")
@@ -441,12 +453,14 @@ def consulta():
         if not codigo and not continuidade:
             session["comanda_publica"] = {"id": comanda["id_comanda"]}
         itens, total = itens_comanda(cur, comanda["id_comanda"])
+        pago = recebido(cur, comanda["id_comanda"])
         if request.headers.get("Accept") == "application/json":
-            return jsonify(c=comanda,itens=[{k:i[k] for k in ("nome","quantidade","unitario","subtotal")} for i in itens],total=total)
+            return jsonify(c=comanda,pago=pago,saldo=total-pago,itens=[{k:i[k] for k in ("nome","quantidade","unitario","subtotal")} for i in itens],total=total)
         pagina = "resumo.html" if request.headers.get("X-Consulta") == "parcial" else "cliente_resumo.html"
-        return render_template(pagina, c=comanda, itens=itens, total=total)
+        return render_template(pagina, c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago)
 
 
+registrar_caixa(app, equipe, tela)
 registrar_gestao(app, equipe, tela, campo, FUSO)
 
 if __name__ == "__main__":

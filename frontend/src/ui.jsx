@@ -23,7 +23,7 @@ export function Campo({ label, ...props }) {
 export function Oculto({ nome, valor }) {
   return <input type="hidden" name={nome} value={valor} />;
 }
-export function Resumo({ c, itens, total }) {
+export function Resumo({ c, itens, total, pago, saldo }) {
   return (
     <section className="painel resumo">
       <div className="linha">
@@ -36,6 +36,7 @@ export function Resumo({ c, itens, total }) {
       <div className="total">
         Total da comanda <strong>{dinheiro(total)}</strong>
       </div>
+      <p>Pago: {dinheiro(pago)} · Saldo: {dinheiro(saldo)}</p>
       <ul>
         {itens.map((i, n) => (
           <li key={n}>

@@ -53,7 +53,16 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
         if g.funcionario["tipo"] != 2:
             abort(403)
         dia = data_valida(request.args["dia"]) if "dia" in request.args else datetime.now(fuso).date()
-        cur.execute("""SELECT count(*) AS quantidade, coalesce(sum(pago), 0) AS recebido
-                       FROM comanda WHERE situacao = 'Fechada'
-                       AND (fechamento AT TIME ZONE %s)::date = %s""", (fuso.key, dia))
-        return tela("ganhos", dia=dia.isoformat(), **cur.fetchone())
+        cur.execute("""SELECT count(*) AS quantidade, coalesce(sum(valor),0) AS recebido FROM pagamento
+                       WHERE (recebido_em AT TIME ZONE %s)::date=%s""",(fuso.key,dia))
+        resumo = cur.fetchone()
+        inicio = data_valida(request.args.get("inicio", dia.isoformat()))
+        fim = data_valida(request.args.get("fim", dia.isoformat()))
+        if inicio > fim:
+            abort(400,"Confira o período.")
+        cur.execute("""SELECT p.nome,sum(i.quantidade) AS unidades,sum(i.quantidade*i.unitario) AS vendas
+                       FROM comanda_item i JOIN comanda c USING(id_comanda) JOIN produto p USING(id_produto)
+                       WHERE c.situacao='Fechada' AND (c.fechamento AT TIME ZONE %s)::date BETWEEN %s AND %s
+                       GROUP BY p.id_produto ORDER BY unidades DESC,vendas DESC,p.nome""",(fuso.key,inicio,fim))
+        return tela("ganhos", dia=dia.isoformat(), inicio=inicio.isoformat(), fim=fim.isoformat(),
+                    produtos=cur.fetchall(), **resumo)

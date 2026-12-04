@@ -6,3 +6,5 @@
   <ul>{% for i in itens %}<li><div><strong>{{ i.nome }}</strong><small>{{ i.quantidade }} × {{ i.unitario|real }}</small></div><b>{{ i.subtotal|real }}</b></li>{% else %}<li>Nenhum produto lançado.</li>{% endfor %}</ul>
 
 </section>
+
+{% if pago is defined %}<p>Pago: {{ pago|real }} · Saldo: {{ saldo|real }}</p>{% endif %}

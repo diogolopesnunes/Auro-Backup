@@ -16,14 +16,19 @@ export function Pessoas({contas}) {
   return <><h1>Equipe</h1><details className="painel"><summary>Cadastrar membro da equipe</summary><Conta/></details>
     {contas.map(c=><details key={c.id_usuario} className="painel"><summary>{c.nome} · {c.email}</summary><Conta conta={c}/></details>)}</>
 }
-export function Ganhos({dia, recebido, quantidade}) {
+export function Ganhos({dia, recebido, quantidade, inicio, fim, produtos}) {
   return <><h1>Ganhos do dia</h1>
     <form method="get" className="painel campos">
-      <Campo label="Dia do fechamento" type="date" name="dia" defaultValue={dia} required/>
+      <Campo label="Dia do recebimento" type="date" name="dia" defaultValue={dia} required/>
       <button>Consultar</button>
     </form>
     <section className="painel"><h2>Total recebido</h2>
       <strong>{dinheiro(recebido)}</strong>
-      <p>{quantidade} {quantidade === 1 ? "comanda paga" : "comandas pagas"}</p>
+      <p>{quantidade} {quantidade === 1 ? "pagamento" : "pagamentos"}</p>
+    </section><section className="painel"><h2>Produtos mais vendidos</h2>
+      <form className="campos"><input type="hidden" name="dia" value={dia}/>
+      <Campo label="De" type="date" name="inicio" defaultValue={inicio} required/>
+      <Campo label="Até" type="date" name="fim" defaultValue={fim} required/><button>Consultar vendas</button></form>
+      {produtos.length ? <ol>{produtos.map((p,i)=><li key={i}>{p.nome} · {p.unidades} un. · {dinheiro(p.vendas)}</li>)}</ol> : <p>Sem vendas em comandas fechadas neste período.</p>}
     </section></>
 }

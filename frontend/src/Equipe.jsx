@@ -1,3 +1,4 @@
+import {Receber} from "./Caixa";
 import React, { useRef, useState } from "react";
 import { Campo, Form, Oculto, dinheiro, estado } from "./ui";
 export function Login() {
@@ -400,15 +401,8 @@ export function Detalhe(inicial) {
                 </div>
               ))}
           </dialog>
-          <details className="painel">
-            <summary>Fechar comanda</summary>
-            <Form>
-              <Oculto nome="total_exibido" valor={Number(total).toFixed(2)} />
-              <button name="acao" value="fechar">
-                Confirmar recebimento de {dinheiro(total)}
-              </button>
-            </Form>
-          </details>
+          <p>Já recebido: {dinheiro(dados.pago)}</p>
+          <Receber saldo={dados.saldo} total={total}/>
         </>
       )}
       <details className="painel">

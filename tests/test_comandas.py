@@ -34,8 +34,7 @@ class AtendimentoTest(unittest.TestCase):
         from main import app, banco
         self.app = app
         with banco() as cur:
-            cur.execute((Path(__file__).resolve().parents[1] / "database/cervejaria.sql").read_text())
-            cur.execute((Path(__file__).resolve().parents[1] / "database/migrations/002_nome_e_credito.sql").read_text())
+            cur.execute((Path(__file__).resolve().parents[1] / "database/definitivo.sql").read_text())
             cur.execute("""INSERT INTO usuario(nome,email,cpf,senha,data_nascimento,tipo)
                            VALUES('Equipe','teste@example.test','00000000001','teste','1990-01-01',1)
                            RETURNING id_usuario""")
@@ -98,23 +97,20 @@ class AtendimentoTest(unittest.TestCase):
             self.assertEqual(self.equipe.post("/equipe", data={"cliente":nome,"csrf":"teste",
                              "operacao":str(uuid4())}).status_code,status)
 
-    def test_credito_com_arredondamento_e_reenvio(self):
-        def acao(**dados):
-            return self.equipe.post("/equipe/credito", data={"csrf":"teste",**dados},
-                                    headers={"Accept":"application/json"})
-        acao(acao="movimento",natureza="Receita",valor="600",tomador="Teste",descricao="Receita mensal",
-             fixa="on",data="2020-01-01",operacao=str(uuid4()))
-        acao(acao="movimento",natureza="Despesa",valor="100",tomador="Teste",descricao="Despesa mensal",
-             fixa="on",data="2020-01-01",operacao=str(uuid4()))
-        acao(acao="taxa",taxa="0")
-        dados = dict(tomador="Teste",principal="100",saldo="",quantidade="3")
-        previa = acao(acao="simular",**dados).json["dados"]["previa"]
-        self.assertEqual(previa["saldo"], "500.00")
-        self.assertEqual((previa["parcela"],previa["ultima"]),("33.33","33.34"))
-        contrato = dict(acao="contratar",id_taxa=previa["id_taxa"],operacao=str(uuid4()),**dados)
-        for _ in range(2):
-            self.assertEqual(acao(**contrato).status_code,302)
-        acao(acao="receber",contrato="1",numero="1")
-        parcelas = self.equipe.get("/equipe/credito",headers={"Accept":"application/json"}).json["dados"]["parcelas"]
-        self.assertEqual(len(parcelas),3)
-        self.assertTrue(parcelas[0]["pago_em"])
+    def test_pagamento_em_dois_turnos(self):
+        self.abrir()
+        self.adicionar(self.equipe, str(uuid4()))
+        def postar(rota, **dados):
+            return self.equipe.post(rota, data=dict(csrf="teste",operacao=str(uuid4()),**dados)).status_code
+        rota = "/equipe/comandas/1"
+        self.assertEqual(postar(rota,acao="receber",saldo="18.90",valor="10",forma="Pix"),409)
+        self.assertEqual(postar("/equipe/caixa",acao="abrir"),302)
+        self.assertEqual(postar(rota,acao="receber",saldo="18.90",valor="10",forma="Pix"),302)
+        self.assertEqual(postar(rota,acao="cancelar",motivo="Teste"),409)
+        self.assertEqual(postar("/equipe/caixa",acao="fechar",turno=1,quantidade=1,
+                               pix="10",cartao="0",dinheiro="0"),302)
+        self.assertEqual(postar("/equipe/caixa",acao="abrir"),302)
+        self.assertEqual(postar(rota,acao="receber",saldo="8.90",valor="8.90",forma="Dinheiro",encerrar="on"),302)
+        turnos = self.equipe.get("/equipe/caixa",headers={"Accept":"application/json"}).json["dados"]["turnos"]
+        self.assertEqual(turnos[0]["esperado_dinheiro"],"8.90")
+        self.assertEqual(turnos[1]["esperado_pix"],"10.00")

@@ -1,4 +1,4 @@
-import React, {useState} from "react";
+import React, {useRef, useState} from "react";
 import {Campo, Form, Oculto, dinheiro, estado} from "./ui";
 
 function Formas() {
@@ -6,19 +6,53 @@ function Formas() {
 }
 
 export function Balcao({produtos}) {
-  const [qtd, atualizar]=useState({});
-  const [busca, buscar]=useState("");
-  const total=produtos.reduce((s,p)=>s+Math.round(Number(p.preco)*100)*(qtd[p.id_produto]||0),0)/100;
-  return <><h1>Venda rápida no balcão</h1><Form className="painel campos">
-    <Campo label="Buscar produto" type="search" value={busca} onChange={e=>buscar(e.target.value)}/>
-    {produtos.filter(p=>qtd[p.id_produto] || p.nome.toLowerCase().includes(busca.toLowerCase())).map(p=>
-      <Campo key={p.id_produto} label={p.nome+" · "+dinheiro(p.preco)} type="number" min="0" max="9999" placeholder="0"
-        name={Number(qtd[p.id_produto])>0?"q_"+p.id_produto:undefined} value={qtd[p.id_produto]||""}
-        onChange={e=>atualizar({...qtd,[p.id_produto]:e.target.value})}/>)}
-    <strong>Total {dinheiro(total)}</strong><Oculto nome="total" valor={total.toFixed(2)}/>
-    <label>Recebido em<select name="forma" required defaultValue=""><option value="">Selecione</option><Formas/></select></label>
-    <button disabled={!total}>Concluir venda</button>
-  </Form></>
+  const [quantidades, setQuantidades] = useState({});
+  const [busca, setBusca] = useState("");
+  const catalogo = useRef(null);
+  const itens = produtos.filter(p => quantidades[p.id_produto] > 0);
+  const encontrados = produtos.filter(p => p.nome.toLowerCase().includes(busca.trim().toLowerCase()));
+  const subtotal = p => Math.round(Number(p.preco) * 100) * quantidades[p.id_produto];
+  const total = itens.reduce((soma, p) => soma + subtotal(p), 0) / 100;
+
+  function ajustar(id, delta) {
+    setQuantidades(atuais => ({...atuais, [id]: Math.min(9999, Math.max(0, (atuais[id] || 0) + delta))}));
+  }
+
+  return <><h1>Venda rápida no balcão</h1>
+    <section className="painel itens">
+      <h2>Itens da venda</h2>
+      {itens.length === 0 && <p>Nenhum produto adicionado.</p>}
+      {itens.map(p => <article className="item" key={p.id_produto}>
+        <div><strong>{p.nome}</strong><small>{dinheiro(p.preco)} por unidade</small></div>
+        <b>{dinheiro(subtotal(p) / 100)}</b>
+        <div className="controle">
+          <button aria-label={"Diminuir " + p.nome} onClick={() => ajustar(p.id_produto, -1)}>−</button>
+          {quantidades[p.id_produto]} un.
+          <button aria-label={"Aumentar " + p.nome} disabled={quantidades[p.id_produto] >= 9999}
+            onClick={() => ajustar(p.id_produto, 1)}>+</button>
+        </div>
+        {quantidades[p.id_produto] > 1 && <button className="texto"
+          onClick={() => setQuantidades(atuais => ({...atuais, [p.id_produto]: 0}))}>Remover item</button>}
+      </article>)}
+      <button onClick={() => {setBusca(""); catalogo.current.showModal();}}>Adicionar produto</button>
+    </section>
+    <dialog ref={catalogo} aria-labelledby="titulo-produtos">
+      <div className="linha"><h2 id="titulo-produtos">Adicionar produto</h2>
+        <button onClick={() => catalogo.current.close()}>Voltar à venda</button></div>
+      <Campo label="Buscar produto" type="search" value={busca} onChange={e => setBusca(e.target.value)}/>
+      {encontrados.length === 0 && <p>Nenhum produto encontrado.</p>}
+      {encontrados.map(p => <div className="lancamento" key={p.id_produto}>
+        <div><b>{p.nome}</b><small>{dinheiro(p.preco)} · {quantidades[p.id_produto] || 0} na venda</small></div>
+        <button aria-label={"Adicionar " + p.nome} disabled={quantidades[p.id_produto] >= 9999}
+          onClick={() => ajustar(p.id_produto, 1)}>+ 1</button>
+      </div>)}
+    </dialog>
+    <Form className="painel campos">
+      {itens.map(p => <Oculto key={p.id_produto} nome={"q_" + p.id_produto} valor={quantidades[p.id_produto]}/>)}
+      <strong>Total {dinheiro(total)}</strong><Oculto nome="total" valor={total.toFixed(2)}/>
+      <label>Recebido em<select name="forma" required defaultValue=""><option value="">Selecione</option><Formas/></select></label>
+      <button disabled={!total}>Concluir venda</button>
+    </Form></>
 }
 
 export function Operacoes({c,itens,destinos,pagamentos}) {

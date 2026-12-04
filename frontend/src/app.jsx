@@ -2,18 +2,16 @@ import {Balcao} from "./Balcao";
 import {Caixa} from "./Caixa";
 import React, {useState} from "react";
 import { createRoot } from "react-dom/client";
-import Cliente from "./Cliente";
 import { Pessoas, Ganhos } from "./Gestao";
-import { Login, Comandas, Detalhe, Produtos, Acesso } from "./Equipe";
+import { Login, Comandas, Detalhe, Produtos } from "./Equipe";
 import { estado, Form } from "./ui";
 const paginas = {
   administradores: Pessoas, ganhos: Ganhos,
-  balcao: Balcao, caixa: Caixa, cliente: Cliente,
+  balcao: Balcao, caixa: Caixa,
   login: Login,
   comandas: Comandas,
   detalhe: Detalhe,
   produtos: Produtos,
-  acesso: Acesso,
   erro: ({ mensagem }) => <p role="alert">{mensagem}</p>,
 };
 const Pagina = paginas[estado.pagina];
@@ -21,7 +19,6 @@ const equipe = [
   "comandas",
   "detalhe",
   "produtos",
-  "acesso",
   "administradores", "ganhos", "caixa", "balcao",
 ].includes(estado.pagina);
 const atendimento = [
@@ -41,7 +38,6 @@ const gestao = [
 function secaoAtual() {
   if (estado.pagina === "comandas" && estado.dados.historico) return "historico";
   if (estado.pagina === "detalhe") return estado.dados.c.situacao === "Aberta" ? "comandas" : "historico";
-  if (estado.pagina === "acesso") return "comandas";
   return estado.pagina;
 }
 

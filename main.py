@@ -1,4 +1,3 @@
-import base64
 import hashlib
 import hmac
 import io
@@ -18,7 +17,6 @@ from balcao import registrar_balcao
 from caixa import recebido, receber, registrar_caixa
 import click
 import psycopg2
-import qrcode
 from flask import (Flask, Response, abort, flash, g, redirect, render_template,
                    request, send_from_directory, session, url_for)
 from flask_bcrypt import check_password_hash, generate_password_hash
@@ -92,7 +90,7 @@ def tela(pagina, **dados):
 
 @app.before_request
 def proteger_formulario():
-    if request.method == "POST" and request.endpoint != "consulta":
+    if request.method == "POST" and request.endpoint is not None:
         token = session.get("csrf", "")
         if not token or not secrets.compare_digest(token.encode(), request.form.get("csrf", "").encode()):
             abort(403, "Formulário expirado. Reabra a página.")
@@ -137,10 +135,6 @@ def campo(nome, limite, obrigatorio=False):
     if len(valor) > limite or (obrigatorio and not valor):
         abort(400, f"Verifique o campo {nome}.")
     return valor
-
-
-def hash_codigo(codigo):
-    return hashlib.sha256(codigo.encode()).hexdigest()
 
 
 def chave_tentativa(area):
@@ -264,35 +258,14 @@ def evento(cur, numero, descricao, chave=None):
         abort(409, "Esta operação já foi registrada. Atualize a comanda.")
 
 
-def codigo_evento(operacao):
-    mensagem = f"cervejaria/consulta/{UUID(str(operacao))}".encode()
-    return hmac.new(app.secret_key.encode(), mensagem, "sha256").hexdigest()[:20].upper()
-
-
-def codigo_formulario():
-    try:
-        return codigo_evento(request.form.get("operacao", ""))
-    except ValueError:
-        abort(400, "Operação inválida.")
-
-
-def acesso(numero, codigo):
-    link = url_for("cliente", _external=True) + "#" + codigo
-    qr = io.BytesIO()
-    qrcode.make(link).save(qr, format="PNG")
-    return tela("acesso", numero=numero, codigo=codigo,
-                           qr=base64.b64encode(qr.getvalue()).decode(), link=link)
-
-
 @app.route("/equipe", methods=["GET", "POST"])
 @equipe
 def comandas(cur):
     if request.method == "POST":
-        codigo = codigo_formulario()
         nome = " ".join(campo("cliente", 100, True).split())
-        cur.execute("""INSERT INTO comanda(nome_publico,cliente,mesa,id_funcionario,codigo_hash)
-                       VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id_comanda""",
-                    (nome, nome, campo("mesa", 30), g.funcionario["id_usuario"], hash_codigo(codigo)))
+        cur.execute("""INSERT INTO comanda(nome_publico,cliente,mesa,id_funcionario)
+                       VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id_comanda""",
+                    (nome, nome, campo("mesa", 30), g.funcionario["id_usuario"]))
         nova = cur.fetchone()
         if not nova:
             abort(409, "Esse nome já está em uso. Acrescente a mesa ou um apelido.")
@@ -316,31 +289,18 @@ def itens_comanda(cur, numero):
     return itens, sum(i["subtotal"] for i in itens)
 
 
-@app.get("/equipe/comandas/<int:numero>/qr")
-@equipe
-def mostrar_qr(cur, numero):
-    cur.execute("""SELECT c.codigo_hash,e.operacao FROM comanda c
-                   JOIN comanda_evento e USING(id_comanda)
-                   WHERE c.id_comanda=%s AND c.situacao='Aberta'
-                   AND e.descricao IN ('Abriu a comanda','Substituiu o código do cliente')
-                   ORDER BY e.id_evento DESC LIMIT 1""", (numero,))
-    linha = cur.fetchone()
-    if not linha:
-        abort(404, "Acesso indisponível.")
-    codigo = codigo_evento(linha["operacao"])
-    if not hmac.compare_digest(hash_codigo(codigo), linha["codigo_hash"] or ""):
-        flash("O código anterior continua válido. Para mostrar um novo QR, use Mais opções e substitua o código.")
-        return redirect(url_for("detalhe", numero=numero))
-    return acesso(numero, codigo)
-
-
 @app.route("/equipe/comandas/<int:numero>", methods=["GET", "POST"])
 @equipe
 def detalhe(cur, numero):
-    cur.execute("SELECT * FROM comanda WHERE id_comanda=%s FOR UPDATE", (numero,))
+    bloqueio = "FOR UPDATE" if request.method == "POST" else "FOR SHARE"
+    cur.execute("SELECT * FROM comanda WHERE id_comanda=%s " + bloqueio, (numero,))
     comanda = cur.fetchone()
     if not comanda:
         abort(404, "Comanda não encontrada.")
+    if request.method == "GET" and "versao" in request.args:
+        cur.execute("SELECT coalesce(max(id_evento),0) AS versao FROM comanda_evento WHERE id_comanda=%s",(numero,))
+        if cur.fetchone()["versao"] == request.args.get("versao",type=int):
+            return "", 204
     itens, total = itens_comanda(cur, numero)
     pago = recebido(cur, numero)
     if request.method == "POST":
@@ -353,13 +313,8 @@ def detalhe(cur, numero):
                 cur.execute("UPDATE comanda SET nome_publico=%s,cliente=%s WHERE id_comanda=%s", (nome,nome,numero))
             except psycopg2.errors.UniqueViolation:
                 abort(409, "Nome já em uso.")
-            evento(cur,numero,"Atualizou o nome público da comanda")
+            evento(cur,numero,"Atualizou o nome da comanda")
             return redirect(url_for("detalhe", numero=numero))
-        if acao == "codigo":
-            codigo = codigo_formulario()
-            cur.execute("UPDATE comanda SET codigo_hash=%s WHERE id_comanda=%s", (hash_codigo(codigo), numero))
-            evento(cur, numero, "Substituiu o código do cliente")
-            return acesso(numero, codigo)
         if acao == "receber":
             if request.form.get("saldo") != f"{total-pago:.2f}":
                 abort(409, "O saldo mudou. Confira a comanda.")
@@ -408,6 +363,8 @@ def detalhe(cur, numero):
                 registro = f"Reduziu uma unidade de {item['nome']} ({real(item['unitario'])})"
             else:
                 motivo = campo("motivo", 200, True)
+                if request.form.get("quantidade_exibida",type=int) != item["quantidade"]:
+                    abort(409, "A quantidade mudou. Confira o item antes de remover.")
                 cur.execute("DELETE FROM comanda_item WHERE id_comanda_item=%s", (item["id_comanda_item"],))
                 registro = f"Removeu {item['quantidade']} × {item['nome']} ({real(item['unitario'])}): {motivo}"
         else:
@@ -422,48 +379,14 @@ def detalhe(cur, numero):
     destinos=cur.fetchall()
     cur.execute("SELECT id_pagamento,forma_atual,restante FROM pagamento_atual WHERE id_comanda=%s ORDER BY id_pagamento",(numero,))
     pagamentos=cur.fetchall()
-    cur.execute("""SELECT e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
+    cur.execute("""SELECT e.id_evento,e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
                    ON e.id_funcionario=u.id_usuario WHERE id_comanda=%s ORDER BY id_evento DESC""", (numero,))
     return tela("detalhe", c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago if comanda["situacao"]=="Aberta" else 0, destinos=destinos, pagamentos=pagamentos, catalogo=catalogo, eventos=cur.fetchall())
 
 
 @app.get("/")
-def cliente():
-    return tela("cliente")
-
-
-@app.post("/consulta")
-def consulta():
-    codigo = request.form.get("codigo", "").strip().upper()
-    with banco() as cur:
-        cur.execute("""SELECT 1 FROM tentativa_acesso WHERE chave=%s AND quantidade>=20
-                       AND inicio > now()-interval '1 minute'""", (chave_tentativa("consulta"),))
-        if cur.fetchone():
-            return "Aguarde um minuto para tentar novamente.", 429
-        colunas = "SELECT id_comanda,cliente,mesa,situacao,abertura,fechamento FROM comanda "
-        vinculo = session.get("comanda_publica", {})
-        continuidade = vinculo.get("id") and str(vinculo["id"]) == request.form.get("numero")
-        if codigo:
-            cur.execute(colunas + """WHERE codigo_hash=%s AND
-                        (fechamento IS NULL OR fechamento > now()-interval '5 minutes') FOR SHARE""", (hash_codigo(codigo),))
-        else:
-            nome = " ".join(campo("nome",100,True).split())
-            cur.execute(colunas + """WHERE lower(nome_publico)=lower(%s) AND (situacao='Aberta' OR (%s AND fechamento>now()-interval '5 minutes'))
-                        AND (%s IS NULL OR id_comanda=%s) FOR SHARE""",
-                        (nome,bool(continuidade),request.form.get("numero",type=int),request.form.get("numero",type=int)))
-        comanda = cur.fetchone()
-        if not comanda:
-            permitido = limitar(cur, "consulta", 20)
-            return (("Código inválido ou expirado." if codigo else "Nenhuma comanda aberta com esse nome.") if permitido else "Aguarde um minuto para tentar novamente.",
-                    404 if permitido else 429)
-        if not codigo and not continuidade:
-            session["comanda_publica"] = {"id": comanda["id_comanda"]}
-        itens, total = itens_comanda(cur, comanda["id_comanda"])
-        pago = recebido(cur, comanda["id_comanda"])
-        if request.headers.get("Accept") == "application/json":
-            return jsonify(c=comanda,pago=pago,saldo=total-pago if comanda["situacao"]=="Aberta" else 0,itens=[{k:i[k] for k in ("nome","quantidade","unitario","subtotal")} for i in itens],total=total)
-        pagina = "resumo.html" if request.headers.get("X-Consulta") == "parcial" else "cliente_resumo.html"
-        return render_template(pagina, c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago if comanda["situacao"]=="Aberta" else 0)
+def inicio():
+    return redirect(url_for("comandas" if session.get("funcionario") else "login"))
 
 
 registrar_balcao(app, equipe, tela, evento, campo)

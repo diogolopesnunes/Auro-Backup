@@ -1,6 +1,6 @@
 import {Operacoes} from "./Balcao";
 import {Receber} from "./Caixa";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Campo, Form, Oculto, dinheiro, estado } from "./ui";
 export function Login() {
   return (
@@ -61,9 +61,6 @@ export function Comandas({ comandas, historico }) {
               maxLength="100"
               placeholder="Ex. João da mesa 08"
             />
-            <small>
-              Qualquer pessoa que souber o nome poderá consultar o consumo.
-            </small>
             <Campo label="Mesa (opcional)" name="mesa" maxLength="30" />
             <button>Abrir comanda</button>
           </Form>
@@ -189,42 +186,6 @@ export function Produtos({ produtos, admin, busca }) {
     </>
   );
 }
-export function Acesso({ numero, codigo, qr, link }) {
-  const [aviso, setAviso] = useState("");
-  async function compartilhar() {
-    try {
-      if (navigator.share)
-        await navigator.share({ url: link, title: "Minha comanda" });
-      else {
-        await navigator.clipboard.writeText(link);
-        setAviso("Link copiado.");
-      }
-    } catch (e) {
-      if (e.name !== "AbortError") setAviso("Selecione e copie o link abaixo.");
-    }
-  }
-  return (
-    <section className="painel estreito acesso">
-      <a className="voltar-secao" href={"/equipe/comandas/" + numero}>← Voltar à comanda</a>
-      <h1>Acesso do cliente</h1>
-      <p>Comanda #{numero}</p>
-      <img
-        src={"data:image/png;base64," + qr}
-        alt="QR Code da comanda"
-        width="220"
-      />
-      <code>{codigo}</code>
-      <button onClick={compartilhar}>Compartilhar link</button>
-      <p role="status">{aviso}</p>
-      <input
-        aria-label="Link do cliente"
-        readOnly
-        value={link}
-        onFocus={(e) => e.target.select()}
-      />
-    </section>
-  );
-}
 export function Detalhe(inicial) {
   const [dados, setDados] = useState(inicial),
     [erro, setErro] = useState(""),
@@ -234,6 +195,42 @@ export function Detalhe(inicial) {
     pendente = useRef(null);
   const { c, itens, total, catalogo, eventos } = dados,
     aberta = c.situacao === "Aberta";
+  const [semConexao, setSemConexao] = useState(false);
+  const geracao = useRef(0);
+  const versao = eventos[0]?.id_evento || 0;
+  useEffect(() => {
+    const controlador = new AbortController();
+    let consultando = false;
+    async function sincronizar() {
+      if (document.hidden || consultando || ocupado) return;
+      consultando = true;
+      const inicio = geracao.current;
+      try {
+        const resposta = await fetch(location.pathname + "?versao=" + versao, {
+          headers: {Accept: "application/json"}, signal: controlador.signal, cache: "no-store",
+        });
+        if (!resposta.ok) throw Error();
+        if (resposta.status !== 204) {
+          const pagina = await resposta.json();
+          if (pagina.pagina === "login") return location.assign("/equipe/login");
+          if (pagina.pagina !== "detalhe") throw Error();
+          if (!controlador.signal.aborted && inicio === geracao.current) setDados(pagina.dados);
+        }
+        if (!controlador.signal.aborted) setSemConexao(false);
+      } catch {
+        if (!controlador.signal.aborted) setSemConexao(true);
+      } finally {
+        consultando = false;
+      }
+    }
+    const timer = setInterval(sincronizar, 2000);
+    document.addEventListener("visibilitychange", sincronizar);
+    return () => {
+      clearInterval(timer);
+      controlador.abort();
+      document.removeEventListener("visibilitychange", sincronizar);
+    };
+  }, [versao, ocupado]);
   async function ajustar(acao, campos) {
     if (ocupado) return;
     const chave = JSON.stringify([acao, campos]);
@@ -243,6 +240,7 @@ export function Detalhe(inicial) {
     }
     const operacao = pendente.current?.operacao || crypto.randomUUID();
     pendente.current = { chave, operacao };
+    geracao.current += 1;
     setOcupado(true);
     setErro("");
     try {
@@ -284,7 +282,7 @@ export function Detalhe(inicial) {
   }
   function remover(i) {
     const motivo = prompt("Motivo para remover " + i.nome);
-    if (motivo?.trim()) ajustar("remover", { item: i.id_comanda_item, motivo });
+    if (motivo?.trim()) ajustar("remover", { item: i.id_comanda_item, quantidade_exibida: i.quantidade, motivo });
   }
   const aviso = erro && (
     <p role="alert">
@@ -304,7 +302,7 @@ export function Detalhe(inicial) {
         </div>
         <strong>{dinheiro(total)}</strong>
       </header>
-      {aberta && <a href={location.pathname + "/qr"}>Mostrar QR do cliente</a>}
+      {semConexao && <p role="status">Sincronização interrompida. Tentando reconectar…</p>}
       {aviso}
       <section className="painel itens">
         <h2>Consumo</h2>
@@ -400,7 +398,7 @@ export function Detalhe(inicial) {
               ))}
           </dialog>
           <p>Já recebido: {dinheiro(dados.pago)}</p>
-          <Receber saldo={dados.saldo} total={total}/>
+          <Receber key={dados.saldo} saldo={dados.saldo} total={total}/>
         </>
       )}
       <Operacoes {...dados}/>
@@ -409,7 +407,7 @@ export function Detalhe(inicial) {
         {aberta && (
           <>
             <details>
-              <summary>Nome para consulta pública</summary>
+              <summary>Alterar nome da comanda</summary>
               <Form>
                 <Campo
                   label="Nome da comanda"
@@ -420,15 +418,6 @@ export function Detalhe(inicial) {
                 />
                 <button name="acao" value="nome">
                   Salvar nome
-                </button>
-              </Form>
-            </details>
-            <details>
-              <summary>Substituir código do cliente</summary>
-              <Form>
-                <p>O QR anterior expirará.</p>
-                <button name="acao" value="codigo">
-                  Gerar novo código
                 </button>
               </Form>
             </details>

@@ -53,46 +53,46 @@ class AtendimentoTest(unittest.TestCase):
     def abrir(self, nome=None):
         resposta = self.equipe.post("/equipe", data={"csrf": "teste", "cliente": nome or str(uuid4()), "operacao": str(uuid4())})
         self.assertEqual(resposta.status_code, 302)
-        resposta = self.equipe.get(resposta.location + "/qr", headers={"Accept":"application/json"})
-        return resposta.json["dados"]["codigo"]
+        return resposta.location
 
     def adicionar(self, cliente, operacao):
         return cliente.post("/equipe/comandas/1", data={
             "csrf": "teste", "acao": "adicionar", "produto": self.produto, "operacao": operacao,
         }).status_code
 
-    def consultar(self, codigo):
-        return self.publico.post("/consulta", data={"codigo": codigo})
+    def consultar(self, rota):
+        return self.equipe.get(rota,headers={"Accept":"application/json"}).json["dados"]
 
     def test_concorrencia_reenvio_e_historico_de_preco(self):
         codigo = self.abrir()
         with ThreadPoolExecutor(2) as pool:
             estados = list(pool.map(self.adicionar, [self.sessao(), self.sessao()], [str(uuid4()), str(uuid4())]))
         self.assertEqual(estados, [302, 302])
-        self.assertIn("R$ 37,80", self.consultar(codigo).text)
+        self.assertEqual(self.consultar(codigo)["total"], "37.80")
         self.equipe.post("/equipe/produtos", data={
             "csrf": "teste", "produto": self.produto, "nome": "Heineken", "preco": "20,00",
         })
         operacao = str(uuid4())
         self.assertEqual(self.adicionar(self.equipe, operacao), 302)
         self.assertEqual(self.adicionar(self.equipe, operacao), 409)
-        self.assertIn("R$ 57,80", self.consultar(codigo).text)
+        self.assertEqual(self.consultar(codigo)["total"], "57.80")
 
-    def test_isolamento_e_revogacao(self):
-        primeiro, segundo = self.abrir(), self.abrir()
-        self.adicionar(self.equipe, str(uuid4()))
-        self.assertIn("Heineken", self.consultar(primeiro).text)
-        self.assertNotIn("Heineken", self.consultar(segundo).text)
-        for pagina in (self.publico.get("/"), self.consultar(primeiro)):
-            self.assertNotIn("/equipe", pagina.text)
-        self.assertEqual(self.adicionar(self.publico, str(uuid4())), 403)
-        self.equipe.post("/equipe/comandas/1", data={"csrf": "teste", "acao": "codigo", "operacao": str(uuid4())})
-        self.assertEqual(self.consultar(primeiro).status_code, 404)
+    def test_sincronizacao_e_acesso(self):
+        rota = self.abrir()
+        versao = self.consultar(rota)["eventos"][0]["id_evento"]
+        outra = self.sessao()
+        url = f"{rota}?versao={versao}"
+        headers = {"Accept":"application/json"}
+        self.assertEqual(outra.get(url,headers=headers).status_code,204)
+        self.adicionar(self.equipe,str(uuid4()))
+        self.assertEqual(outra.get(url,headers=headers).json["dados"]["total"],"18.90")
+        self.assertEqual(self.publico.get(url).status_code,302)
+        self.assertEqual(self.publico.get("/").location,"/equipe/login")
+        self.assertEqual(self.publico.post("/consulta",data={"nome":"Teste"}).status_code,404)
+        self.assertEqual(self.equipe.get(rota+"/qr").status_code,404)
 
-    def test_nome_publico_e_duplicidade(self):
+    def test_nome_e_duplicidade(self):
         self.abrir("João da Mesa")
-        self.assertEqual(self.publico.post("/consulta", data={"nome":"joão  da mesa"}).status_code, 200)
-        self.assertEqual(self.publico.post("/consulta", data={"nome":"João"}).status_code, 404)
         for nome, status in [(" JOÃO DA MESA ",409),("   ",400)]:
             self.assertEqual(self.equipe.post("/equipe", data={"cliente":nome,"csrf":"teste",
                              "operacao":str(uuid4())}).status_code,status)

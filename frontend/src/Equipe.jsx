@@ -44,9 +44,9 @@ export function Comandas({ comandas, historico }) {
   return (
     <>
       <div className="capa">
-        <h1>{historico ? "Histórico" : "Atendimento"}</h1>
+        <h1>{historico ? "Histórico de comandas" : "Comandas abertas"}</h1>
         <p>
-          {comandas.length} comanda(s) ·{" "}
+          {comandas.length} {comandas.length === 1 ? "comanda" : "comandas"} ·{" "}
           {dinheiro(comandas.reduce((s, c) => s + Number(c.total), 0))}
         </p>
       </div>
@@ -207,6 +207,7 @@ export function Acesso({ numero, codigo, qr, link }) {
   }
   return (
     <section className="painel estreito acesso">
+      <a className="voltar-secao" href={"/equipe/comandas/" + numero}>← Voltar à comanda</a>
       <h1>Acesso do cliente</h1>
       <p>Comanda #{numero}</p>
       <img
@@ -223,7 +224,6 @@ export function Acesso({ numero, codigo, qr, link }) {
         value={link}
         onFocus={(e) => e.target.select()}
       />
-      <a href={"/equipe/comandas/" + numero}>Voltar à comanda</a>
     </section>
   );
 }
@@ -295,6 +295,7 @@ export function Detalhe(inicial) {
   );
   return (
     <div id="consumo">
+      <a className="voltar-secao" href={aberta ? "/equipe" : "/equipe?historico=1"}>{aberta ? "← Comandas abertas" : "← Histórico de comandas"}</a>
       <header className="painel cab-comanda">
         <div>
           <small>

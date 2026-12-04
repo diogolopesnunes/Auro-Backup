@@ -97,7 +97,7 @@ export default function Cliente() {
     <div className="consulta">
       <div className="capa">
         <h1>Minha comanda</h1>
-        <p>Acompanhe seu consumo na cervejaria.</p>
+        <p>Consulte os itens, o valor pago e o saldo da sua comanda.</p>
       </div>
       {!recibo && (
         <form className="painel campos" onSubmit={consultar}>

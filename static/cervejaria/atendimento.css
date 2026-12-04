@@ -485,3 +485,59 @@ dialog::backdrop {
   .filtros-equipe, .usuario-equipe { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .filtros-equipe > :first-child, .usuario-equipe > div { grid-column:1/-1; }
 }
+
+/* Navegação interna e consulta pública */
+.topo-loja {
+  grid-area: topo;
+  border-top: 4px solid var(--verde);
+  padding: 12px clamp(16px, 3vw, 36px);
+}
+.topo-loja .marca { max-width: 1340px; margin-inline: auto; }
+.estrutura-equipe {
+  display: grid;
+  max-width: 1440px;
+  margin: auto;
+  min-height: 100dvh;
+  grid-template: "topo topo" auto "menu conteudo" 1fr / 220px minmax(0,1fr);
+}
+.estrutura-equipe main { grid-area: conteudo; margin: 0 auto; width:100%; min-width:0; padding-block:24px; }
+.menu-loja {
+  grid-area: menu;
+  display: block;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  max-height: 100dvh;
+  overflow:auto;
+  background: white;
+  padding: 16px;
+  border:1px solid var(--linha);
+  border-top:0;
+  border-radius:0 0 14px 14px;
+}
+.atalhos, .outras { display:grid; gap:3px; }
+.grupo-menu { font-size:.85rem; color:var(--escuro); padding:14px 10px 4px; }
+.menu-loja a { text-decoration:none; padding:8px 12px; border-radius:8px; }
+.menu-loja a:hover { background:var(--fundo); }
+.menu-loja a[aria-current] { background:var(--verde); color:white; }
+.menu-loja form { border-top:1px solid var(--linha); margin-top:12px; padding-left:10px; }
+.mais-menu { display:none; }
+.voltar-secao { display:inline-flex; align-items:center; min-height:44px; }
+.pular-conteudo { position:fixed; top:0; left:12px; transform:translateY(-120%); z-index:5; background:white; padding:10px; }
+.pular-conteudo:focus { transform:none; }
+main .capa { margin-top:0; }
+main .cartao .total, .resumo .total { border-top:1px solid var(--linha); margin-top:12px; padding-top:12px; }
+main .grade { margin-top:12px; }
+.estrutura-publica .consulta .capa { border-radius:16px 16px 0 0; margin-bottom:0; }
+.estrutura-publica .consulta > .painel { border-radius:0 0 16px 16px; }
+@media (max-width:760px) {
+  .estrutura-equipe { display:block; }
+  .estrutura-equipe main { padding-block:16px; }
+  .menu-loja { width:100%; max-height:none; position:static; border-radius:0; padding:6px 8px; }
+  .atalhos { grid-template-columns:repeat(3,minmax(0,1fr)) auto; }
+  .atalhos a, .mais-menu { justify-content:center; text-align:center; padding:6px; font-size:.92rem; }
+  .atalhos .grupo-menu, .outras { display:none; }
+  .mais-menu { display:block; background:transparent; color:var(--verde); }
+  .outras.aberto { display:grid; grid-template-columns:1fr 1fr; padding:4px 8px 8px; }
+  .outras .grupo-menu, .outras form { grid-column:1/-1; }
+}

@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from flask import jsonify, get_flashed_messages
+from loja import identidade
 from gestao import registrar_gestao
 from balcao import registrar_balcao
 from caixa import recebido, receber, registrar_caixa
@@ -28,6 +29,7 @@ app = Flask(__name__, template_folder="templates/cervejaria",
             static_folder="static/cervejaria", static_url_path="/recursos")
 app.config.update(SECRET_KEY=os.environ["SECRET_KEY"], MAX_CONTENT_LENGTH=4 * 1024 * 1024,
                   SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
+LOJA = identidade()
 FUSO = ZoneInfo("America/Sao_Paulo")
 
 
@@ -75,12 +77,12 @@ def horario(valor):
 
 @app.context_processor
 def formularios():
-    return dict(csrf=lambda: session.setdefault("csrf", secrets.token_urlsafe(32)), uuid=uuid4)
+    return dict(loja=LOJA, csrf=lambda: session.setdefault("csrf", secrets.token_urlsafe(32)), uuid=uuid4)
 
 
 def tela(pagina, **dados):
     interno = request.path.startswith("/equipe")
-    estado = dict(pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
+    estado = dict(loja=LOJA, pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
                   admin=bool(getattr(g, "funcionario", {}).get("tipo") in (1, 2)),
                   administrador=getattr(g, "funcionario", {}).get("tipo") == 2,
                   csrf=session.setdefault("csrf", secrets.token_urlsafe(32)) if interno else None)

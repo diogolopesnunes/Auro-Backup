@@ -1,3 +1,4 @@
+import {Escolha} from "./Escolha";
 import React, {useState} from "react";
 import {Campo, Form, Oculto, dinheiro} from "./ui";
 
@@ -8,14 +9,12 @@ export function Receber({saldo, total}) {
   return <details className="painel"><summary>Receber pagamento · {dinheiro(saldo)} em aberto</summary>
     {Number(saldo) > 0 ? <Form className="campos">
       <Oculto nome="saldo" valor={Number(saldo).toFixed(2)}/>
-      <label>Como receber<select value={modo} onChange={e=>escolher(e.target.value)}>
-        <option value="inteiro">Saldo inteiro</option><option value="dividir">Dividir igualmente</option>
-        <option value="livre">Informar valor</option></select></label>
+      <Escolha titulo="Como receber" nome="modo" valor={modo} aoMudar={escolher}
+        opcoes={[["inteiro","Saldo inteiro"],["dividir","Dividir igualmente"],["livre","Informar valor"]]}/>
       {modo==="dividir" && <Campo label="Quantas pessoas ainda vão pagar?" type="number" min="1" required value={pessoas} onChange={e=>dividir(e.target.value)}/>}
       <Campo key={modo+":"+saldo+":"+pessoas} label="Valor deste pagamento (R$)" name="valor" type="number" step=".01" min=".01" max={saldo} required
         readOnly={modo!=="livre"} defaultValue={modo==="livre"?"":Number(modo==="dividir"?parcela:saldo).toFixed(2)}/>
-      <label>Forma de pagamento<select name="forma" required defaultValue=""><option value="">Selecione</option>
-        {["Pix","Cartão","Dinheiro"].map(f=><option key={f}>{f}</option>)}</select></label>
+      <Escolha titulo="Forma de pagamento" nome="forma"/>
       <Campo label="Fechar a comanda se quitar o saldo" name="encerrar" type="checkbox" defaultChecked/>
       <button name="acao" value="receber">Confirmar recebimento</button>
     </Form> : <Form><Oculto nome="total_exibido" valor={Number(total).toFixed(2)}/><button name="acao" value="fechar">Fechar comanda quitada</button></Form>}

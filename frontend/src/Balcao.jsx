@@ -1,9 +1,6 @@
+import {Escolha} from "./Escolha";
 import React, {useRef, useState} from "react";
 import {Campo, Form, Oculto, dinheiro, estado} from "./ui";
-
-function Formas() {
-  return ["Pix","Cartão","Dinheiro"].map(f=><option key={f}>{f}</option>);
-}
 
 export function Balcao({produtos}) {
   const [quantidades, setQuantidades] = useState({});
@@ -50,7 +47,7 @@ export function Balcao({produtos}) {
     <Form className="painel campos">
       {itens.map(p => <Oculto key={p.id_produto} nome={"q_" + p.id_produto} valor={quantidades[p.id_produto]}/>)}
       <strong>Total {dinheiro(total)}</strong><Oculto nome="total" valor={total.toFixed(2)}/>
-      <label>Recebido em<select name="forma" required defaultValue=""><option value="">Selecione</option><Formas/></select></label>
+      <Escolha titulo="Recebido em" nome="forma"/>
       <button disabled={!total}>Concluir venda</button>
     </Form></>
 }
@@ -70,8 +67,11 @@ export function Operacoes({c,itens,destinos,pagamentos}) {
       <details className="painel"><summary>Corrigir pagamento ou registrar devolução</summary><Form action={rota+"/ajustar"} className="campos">
       <label>Pagamento<select name="pagamento">{pagamentos.filter(p=>Number(p.restante)>0 && p.forma_atual!=="Legado").map(p=>
       <option key={p.id_pagamento} value={p.id_pagamento}>#{p.id_pagamento} · {p.forma_atual} · {dinheiro(p.restante)}</option>)}</select></label>
-      <label>Ação<select name="forma" required value={acao} onChange={e=>escolher(e.target.value)}><option value="">Selecione</option>
-      <optgroup label="Corrigir forma no turno original"><Formas/></optgroup><option value="devolver">Registrar devolução</option></select></label>
+      <label>Ação<select required name="acao_ajuste" value={acao} onChange={e=>escolher(e.target.value)}>
+        <option value="">Selecione</option><option value="corrigir">Corrigir forma no turno original</option>
+        <option value="devolver">Registrar devolução</option></select></label>
+      {acao==="corrigir" && <Escolha titulo="Forma correta" nome="forma"/>}
+      {acao==="devolver" && <Oculto nome="forma" valor="devolver"/>}
       {acao==="devolver" && <><Campo name="valor" label="Valor devolvido" type="number" step=".01" min=".01" required/>
       <Campo name="confirmado" type="checkbox" label="Confirmo que o dinheiro já foi devolvido ao cliente" required/></>}
       <Campo name="motivo" label="Motivo" maxLength={200} required/><button>Confirmar ajuste</button></Form></details>}

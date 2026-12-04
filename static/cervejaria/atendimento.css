@@ -6,7 +6,7 @@
   --linha: #dbe5db;
   font: 100%/1.5 Nunito, "Segoe UI", sans-serif;
   color: var(--escuro);
-  background: #f5f7f2;
+  background: var(--fundo, #f5f7f2);
 }
 
 * {
@@ -138,7 +138,7 @@ nav a,
 }
 
 .capa {
-  background: linear-gradient(115deg, #276d20, #173b26);
+  background: linear-gradient(115deg, var(--verde), var(--escuro));
   color: white;
   padding: clamp(20px, 4vw, 38px);
   border-radius: 15px;
@@ -467,3 +467,14 @@ dialog::backdrop {
     padding-bottom: 80px;
   }
 }
+
+.escolha { margin: 0; padding: 0; border: 0; min-width: 0; }
+.escolha legend { padding: 0 0 4px; font-weight: 650; }
+.escolha > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; }
+.escolha label { position: relative; cursor: pointer; }
+.escolha input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.escolha span { border: 1px solid var(--linha); display: grid; place-items: center; text-align: center; min-height: 44px; padding: 4px; line-height: 1.2; overflow-wrap: anywhere; }
+.escolha label:first-child span { border-radius: 9px 0 0 9px; }
+.escolha label:last-child span { border-radius: 0 9px 9px 0; }
+.escolha input:checked + span { background: var(--verde); color: white; font-weight: 750; }
+.escolha input:focus-visible + span { outline: 2px solid var(--escuro); outline-offset: -3px; }

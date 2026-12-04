@@ -30,8 +30,8 @@ function App() {
       <header>
         <div className="barra">
           <div className="marca">
-            <img src="/marca/logo_escura.png" alt="Auro" />
-            <span>Cervejaria</span>
+            <img src={estado.loja.logo} alt="" />
+            <span>{estado.loja.nome}</span>
           </div>
           {equipe && (
             <nav>

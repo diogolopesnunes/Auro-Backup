@@ -1,3 +1,4 @@
+import {EditarMovimento} from "./Gestao";
 import React from "react";
 import { Campo, Form, Oculto, dinheiro } from "./ui";
 export default function Credito({ taxa, previa, parcelas, movimentos }) {
@@ -10,7 +11,7 @@ export default function Credito({ taxa, previa, parcelas, movimentos }) {
   return (
     <>
       <div className="capa">
-        <h1>Gestão de crédito</h1>
+        <h1>Gestão de crédito</h1><a href="/equipe/financeiro">Extrato, histórico e relatórios</a>
         <p>
           {taxa
             ? "Taxa vigente de " + taxa.mensal + "% ao mês"
@@ -20,6 +21,7 @@ export default function Credito({ taxa, previa, parcelas, movimentos }) {
       <details className="painel">
         <summary>Definir taxa mensal</summary>
         <Form>
+          <Campo label="Descrição" name="descricao" maxLength={150}/>
           <Campo
             label="Taxa mensal (%)"
             name="taxa"
@@ -57,7 +59,7 @@ export default function Credito({ taxa, previa, parcelas, movimentos }) {
         </Form>
         <h3>Extrato</h3>
         {movimentos.map((m, n) => (
-          <p key={n}>
+          <div key={m.id_movimentacao}>
             {m.tomador} · {m.natureza} · {dinheiro(m.valor)}
             <small>
               {m.descricao} ·{" "}
@@ -65,8 +67,8 @@ export default function Credito({ taxa, previa, parcelas, movimentos }) {
                 timeZone: "UTC",
               })}
               {m.fixa && " · Mensal"}
-            </small>
-          </p>
+            </small><EditarMovimento m={m}/>
+          </div>
         ))}
       </details>
       {taxa && (
@@ -121,7 +123,7 @@ export default function Credito({ taxa, previa, parcelas, movimentos }) {
             {previa.comprometimento}% · Risco {previa.risco}
           </p>
           <Form>
-            {["tomador", "principal", "saldo", "quantidade", "id_taxa"].map(
+            {["tomador", "principal", "saldo", "quantidade", "id_taxa", "mensal"].map(
               (k) => (
                 <Oculto key={k} nome={k} valor={previa[k]} />
               ),

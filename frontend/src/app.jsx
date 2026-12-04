@@ -1,10 +1,12 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import Cliente from "./Cliente";
+import { Administradores, Financeiro } from "./Gestao";
 import Credito from "./Credito";
 import { Login, Comandas, Detalhe, Produtos, Acesso } from "./Equipe";
 import { estado, Form } from "./ui";
 const paginas = {
+  administradores: Administradores, financeiro: Financeiro,
   cliente: Cliente,
   login: Login,
   comandas: Comandas,
@@ -20,7 +22,7 @@ const equipe = [
   "detalhe",
   "produtos",
   "acesso",
-  "credito",
+  "credito", "administradores", "financeiro",
 ].includes(estado.pagina);
 function App() {
   return (
@@ -36,6 +38,7 @@ function App() {
               <a href="/equipe">Comandas</a>
               <a href="/equipe/produtos">Produtos</a>
               <a href="/equipe?historico=1">Histórico</a>
+              {estado.desenvolvedor && <a href="/equipe/administradores">Administradores</a>}
               {estado.admin && <a href="/equipe/credito">Crédito</a>}
               <Form action="/equipe/sair">
                 <button className="texto">Sair</button>

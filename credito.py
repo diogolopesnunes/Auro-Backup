@@ -41,7 +41,7 @@ def registrar_credito(app, equipe, tela, campo):
     @app.route("/equipe/credito", methods=["GET", "POST"])
     @equipe
     def credito(cur):
-        if g.funcionario["tipo"] != 1:
+        if g.funcionario["tipo"] not in (1, 2):
             abort(403, "Crédito disponível para administradores.")
         previa = None
         if request.method == "POST":
@@ -50,7 +50,9 @@ def registrar_credito(app, equipe, tela, campo):
                 taxa = valor_form("taxa", 4)
                 if taxa >= 10000:
                     abort(400, "Taxa fora do intervalo aceito.")
-                cur.execute("INSERT INTO credito_taxa(mensal,funcionario) VALUES(%s,%s)", (taxa,g.funcionario["id_usuario"]))
+                cur.execute("LOCK TABLE credito_taxa IN SHARE ROW EXCLUSIVE MODE")
+                cur.execute("UPDATE credito_taxa SET encerrada_em=now() WHERE encerrada_em IS NULL")
+                cur.execute("INSERT INTO credito_taxa(mensal,funcionario,descricao) VALUES(%s,%s,%s)", (taxa,g.funcionario["id_usuario"],campo("descricao",150)))
                 return redirect(url_for("credito"))
             if acao == "movimento":
                 natureza = campo("natureza",7,True)
@@ -75,7 +77,7 @@ def registrar_credito(app, equipe, tela, campo):
                 return redirect(url_for("credito"))
             if acao not in ("simular","contratar"):
                 abort(400, "Operação inválida.")
-        cur.execute("SELECT id_taxa,mensal FROM credito_taxa ORDER BY id_taxa DESC LIMIT 1")
+        cur.execute("SELECT id_taxa,mensal FROM credito_taxa WHERE encerrada_em IS NULL ORDER BY id_taxa DESC LIMIT 1 FOR SHARE")
         taxa = cur.fetchone()
         if request.method == "POST":
             if not taxa:
@@ -85,16 +87,17 @@ def registrar_credito(app, equipe, tela, campo):
                 saldo = valor_form("saldo")
             else:
                 cur.execute("""SELECT coalesce(sum(CASE WHEN natureza='Receita' THEN valor ELSE -valor END),0) AS saldo
-                               FROM credito_movimentacao WHERE lower(tomador)=lower(%s)
+                               FROM credito_extrato WHERE lower(tomador)=lower(%s)
                                AND data < date_trunc('month',CURRENT_DATE)+interval '1 month'
                                AND (fixa OR data>=date_trunc('month',CURRENT_DATE))""",(tomador,))
                 saldo = max(Decimal(0),cur.fetchone()["saldo"])
             dados = dict(tomador=tomador, principal=valor_form("principal"),
                          saldo=saldo, quantidade=request.form.get("quantidade",type=int))
-            previa = dict(**dados, id_taxa=taxa["id_taxa"])
+            previa = dict(**dados, id_taxa=taxa["id_taxa"], mensal=str(taxa["mensal"]))
             previa.update(simular(dados["principal"],taxa["mensal"],dados["quantidade"],dados["saldo"]))
             if acao == "contratar":
-                if request.form.get("id_taxa",type=int) != taxa["id_taxa"]:
+                if (request.form.get("id_taxa",type=int) != taxa["id_taxa"] or
+                        request.form.get("mensal") != str(taxa["mensal"])):
                     abort(409, "A taxa mudou. Faça uma nova simulação.")
                 operacao = id_operacao()
                 cur.execute("""INSERT INTO credito_contrato(tomador,principal,saldo_mensal,id_taxa,funcionario,operacao)
@@ -111,6 +114,6 @@ def registrar_credito(app, equipe, tela, campo):
                        FROM credito_contrato c JOIN credito_taxa t USING(id_taxa) JOIN credito_parcela p USING(id_contrato)
                        ORDER BY c.id_contrato DESC,p.numero""")
         parcelas = cur.fetchall()
-        cur.execute("""SELECT tomador,descricao,valor,natureza,fixa,data FROM credito_movimentacao
+        cur.execute("""SELECT id_movimentacao,tomador,descricao,valor,natureza,fixa,data FROM credito_movimentacao WHERE estornada_em IS NULL
                        ORDER BY data DESC,id_movimentacao DESC""")
         return tela("credito", taxa=taxa, previa=previa, parcelas=parcelas, movimentos=cur.fetchall())

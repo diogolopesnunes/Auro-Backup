@@ -2,12 +2,12 @@ import React, { useState } from "react";
 export const estado = JSON.parse(document.getElementById("estado").textContent);
 export const dinheiro = (v) =>
   Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export function Form({ children, ...props }) {
+export function Form({ children, operacao, ...props }) {
   const [id] = useState(() => crypto.randomUUID());
   return (
     <form method="post" {...props}>
       <input type="hidden" name="csrf" value={estado.csrf} />
-      <input type="hidden" name="operacao" value={id} />
+      <input type="hidden" name="operacao" value={operacao || id} />
       {children}
     </form>
   );

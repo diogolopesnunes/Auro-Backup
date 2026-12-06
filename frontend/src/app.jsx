@@ -1,3 +1,4 @@
+import {Estoque,Compras,Financeiro,Estatisticas} from "./Varejo";
 import {Balcao} from "./Balcao";
 import {Caixa} from "./Caixa";
 import React, {useState} from "react";
@@ -6,6 +7,7 @@ import { Pessoas, Ganhos } from "./Gestao";
 import { Login, Comandas, Detalhe, Produtos } from "./Equipe";
 import { estado, Form } from "./ui";
 const paginas = {
+  estoque: Estoque, compras: Compras, financeiro: Financeiro, estatisticas: Estatisticas,
   administradores: Pessoas, ganhos: Ganhos,
   balcao: Balcao, caixa: Caixa,
   login: Login,
@@ -14,24 +16,29 @@ const paginas = {
   produtos: Produtos,
   erro: ({ mensagem }) => <p role="alert">{mensagem}</p>,
 };
+if (estado.pagina === "detalhe") {
+  const confirmada=estado.pdv_confirmado;
+  const chave="auro-pdv-"+estado.operador;
+  if(confirmada && JSON.parse(localStorage.getItem(chave)||"null")?.id===confirmada) localStorage.removeItem(chave);
+}
 const Pagina = paginas[estado.pagina];
 const equipe = [
   "comandas",
   "detalhe",
   "produtos",
-  "administradores", "ganhos", "caixa", "balcao",
+  "estoque","compras","financeiro","estatisticas","administradores", "ganhos", "caixa", "balcao",
 ].includes(estado.pagina);
 const atendimento = [
   ["comandas", "Comandas", "/equipe"],
-  ["balcao", "Venda rápida", "/equipe/balcao"],
+  ["balcao", "Vender", "/equipe/balcao"],
   ["caixa", "Caixa", "/equipe/caixa"],
 ];
 const consultas = [
   ["historico", "Histórico", "/equipe?historico=1"],
-  ["produtos", "Produtos", "/equipe/produtos"],
+  ["estoque", "Produtos e estoque", "/equipe/estoque"], ["compras","Compras","/equipe/compras"],
 ];
 const gestao = [
-  ["ganhos", "Ganhos", "/equipe/ganhos"],
+  ["financeiro","Financeiro","/equipe/financeiro"], ["estatisticas","Estatísticas","/equipe/estatisticas"], ["ganhos", "Resumo diário", "/equipe/ganhos"],
   ["administradores", "Equipe", "/equipe/pessoas"],
 ];
 

@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from flask import jsonify, get_flashed_messages
 from loja import identidade
+from varejo import registrar_varejo
 from gestao import registrar_gestao
 from balcao import registrar_balcao
 from caixa import recebido, receber, registrar_caixa
@@ -80,7 +81,7 @@ def formularios():
 
 def tela(pagina, **dados):
     interno = request.path.startswith("/equipe")
-    estado = dict(loja=LOJA, pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
+    estado = dict(pdv_confirmado=session.pop("pdv_confirmado",None) if pagina=="detalhe" else None,operador=session.get("funcionario"),loja=LOJA, pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
                   csrf=session.setdefault("csrf", secrets.token_urlsafe(32)) if interno else None)
     if request.headers.get("Accept") == "application/json":
         return jsonify(estado)
@@ -172,7 +173,7 @@ def login():
                                     (generate_password_hash(senha).decode(), conta["id_usuario"]))
                     session.clear()
                     session["funcionario"] = conta["id_usuario"]
-                    return redirect(url_for("comandas"))
+                    return redirect(url_for("balcao"))
         flash("CPF ou senha inválidos para o atendimento.")
     return tela("login")
 
@@ -231,6 +232,8 @@ def consultar_codigo(cur, codigo):
     existente = cur.fetchone()
     if existente:
         return jsonify(cadastrado=True, nome=existente["nome"])
+    if os.getenv("AURO_LOCAL")=="1":
+        return jsonify(cadastrado=False,nome="")
     url = f"https://world.openfoodfacts.org/api/v2/product/{codigo}.json?fields=product_name,product_name_pt"
     consulta = Request(url, headers={"User-Agent":"AuroCervejaria/1.0 (https://github.com/diogolopesnunes/Auro-Backup)"})
     try:
@@ -296,7 +299,7 @@ def comandas(cur):
         return redirect(url_for("detalhe", numero=numero))
     historico = request.args.get("historico") == "1"
     cur.execute("""SELECT c.*,u.nome AS responsavel,coalesce(sum(i.quantidade),0) AS unidades,
-                          coalesce(sum(i.quantidade*i.unitario),0) AS total
+                          coalesce(sum(i.quantidade*i.unitario),0) AS total, string_agg(DISTINCT i.nome,' · ') AS produtos_vendidos
                    FROM comanda c JOIN usuario u ON c.id_funcionario=u.id_usuario
                    LEFT JOIN comanda_item i USING(id_comanda)
                    WHERE (c.situacao <> 'Aberta') = %s
@@ -401,7 +404,11 @@ def detalhe(cur, numero):
     pagamentos=cur.fetchall()
     cur.execute("""SELECT e.id_evento,e.descricao,e.data,u.nome FROM comanda_evento e JOIN usuario u
                    ON e.id_funcionario=u.id_usuario WHERE id_comanda=%s ORDER BY id_evento DESC""", (numero,))
-    return tela("detalhe", c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago if comanda["situacao"]=="Aberta" else 0, destinos=destinos, pagamentos=pagamentos, catalogo=catalogo, eventos=cur.fetchall())
+    troca_produtos = []
+    if comanda["situacao"]=="Fechada" and request.args.get("trocar"):
+        cur.execute("SELECT id_produto,nome,variacao,preco FROM produto WHERE ativo ORDER BY nome")
+        troca_produtos=cur.fetchall()
+    return tela("detalhe", troca_produtos=troca_produtos, c=comanda, itens=itens, total=total, pago=pago, saldo=total-pago if comanda["situacao"]=="Aberta" else 0, destinos=destinos, pagamentos=pagamentos, catalogo=catalogo, eventos=cur.fetchall())
 
 
 @app.get("/")
@@ -411,6 +418,7 @@ def inicio():
 
 registrar_balcao(app, equipe, tela, evento, campo)
 registrar_caixa(app, equipe, tela)
+registrar_varejo(app,equipe,tela,campo,FUSO)
 registrar_gestao(app, equipe, tela, campo, FUSO)
 
 if __name__ == "__main__":

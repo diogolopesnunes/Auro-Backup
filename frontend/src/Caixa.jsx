@@ -43,7 +43,7 @@ export function Caixa({turnos,movimentos}) {
     </section>;
   }
   const anteriores = turnos.filter(t => t.fechamento);
-  return <><h1>Caixa</h1>
+  return <><h1>Caixa de hoje</h1>
     {aberto ? resumo(aberto) : <section className="painel">
       <p>O caixa abre automaticamente no primeiro recebimento.</p>
       <details><summary>Registrar troco inicial</summary>

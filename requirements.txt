@@ -7,3 +7,6 @@ psycopg2-binary
 Pillow>=10
 qrcode>=7.4
 tzdata
+
+waitress>=3,<4
+python-barcode>=0.15,<1

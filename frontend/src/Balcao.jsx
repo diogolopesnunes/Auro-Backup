@@ -1,14 +1,27 @@
+import {tituloProduto} from "./Varejo";
 import Leitor from "./Leitor";
 import {Escolha} from "./Escolha";
-import React, {useRef, useState} from "react";
+import React, {useRef, useState, useEffect} from "react";
 import {Campo, Form, Oculto, dinheiro, estado} from "./ui";
 
-export function Balcao({produtos}) {
-  const [quantidades, setQuantidades] = useState({});
+export function Balcao({produtos,operador}) {
+  const chave="auro-pdv-"+operador;
+  const [inicial]=useState(()=>JSON.parse(localStorage.getItem(chave)||"null") || {id:crypto.randomUUID(),q:{}});
+  const [operacao,novaOperacao]=useState(inicial.id);
+  const [quantidades, setQuantidades] = useState(inicial.q);
+  const [guardada, guardar]=useState(()=>JSON.parse(localStorage.getItem(chave+"-guardada")||"null"));
+  const [forma, pagar]=useState("Dinheiro");
+  const [entregue, entregar]=useState("");
+  useEffect(()=>{localStorage.setItem(chave,JSON.stringify({id:operacao,q:quantidades}));},[chave,operacao,quantidades]);
+  function alternarCarrinho(){
+    const atual=Object.values(quantidades).some(q=>q>0)?{id:operacao,q:quantidades}:null;
+    if(atual)localStorage.setItem(chave+"-guardada",JSON.stringify(atual));else localStorage.removeItem(chave+"-guardada");
+    guardar(atual);novaOperacao(guardada?.id || crypto.randomUUID());setQuantidades(guardada?.q || {});entregar("");
+  }
   const [busca, setBusca] = useState("");
   const catalogo = useRef(null);
   const itens = produtos.filter(p => quantidades[p.id_produto] > 0);
-  const encontrados = produtos.filter(p => p.nome.toLowerCase().includes(busca.trim().toLowerCase()));
+  const encontrados = produtos.filter(p => tituloProduto(p).toLowerCase().includes(busca.trim().toLowerCase()));
   const subtotal = p => Math.round(Number(p.preco) * 100) * quantidades[p.id_produto];
   const total = itens.reduce((soma, p) => soma + subtotal(p), 0) / 100;
 
@@ -16,17 +29,17 @@ export function Balcao({produtos}) {
     setQuantidades(atuais => ({...atuais, [id]: Math.min(9999, Math.max(0, (atuais[id] || 0) + delta))}));
   }
 
-  return <><h1>Venda rápida no balcão</h1>
+  return <><h1>Ponto de venda</h1>
     <section className="painel itens">
       <h2>Itens da venda</h2>
-      <Leitor produtos={produtos} adicionar={p=>{
-        if (quantidades[p.id_produto]>=9999) return false;
-        ajustar(p.id_produto,1);
+      <Leitor varejo produtos={produtos} adicionar={(p,unidades)=>{
+        if ((quantidades[p.id_produto]||0)+unidades>9999) return false;
+        ajustar(p.id_produto,unidades);
         return true;
       }}/>
       {itens.length === 0 && <p>Nenhum produto adicionado.</p>}
       {itens.map(p => <article className="item" key={p.id_produto}>
-        <div><strong>{p.nome}</strong><small>{dinheiro(p.preco)} por unidade</small></div>
+        <div><strong>{tituloProduto(p)}</strong><small>{dinheiro(p.preco)} por unidade</small></div>
         <b>{dinheiro(subtotal(p) / 100)}</b>
         <div className="controle">
           <button aria-label={"Diminuir " + p.nome} onClick={() => ajustar(p.id_produto, -1)}>−</button>
@@ -45,15 +58,18 @@ export function Balcao({produtos}) {
       <Campo label="Buscar produto" type="search" value={busca} onChange={e => setBusca(e.target.value)}/>
       {encontrados.length === 0 && <p>Nenhum produto encontrado.</p>}
       {encontrados.map(p => <div className="lancamento" key={p.id_produto}>
-        <div><b>{p.nome}</b><small>{dinheiro(p.preco)} · {quantidades[p.id_produto] || 0} na venda</small></div>
+        <div><b>{tituloProduto(p)}</b><small>{dinheiro(p.preco)} · {quantidades[p.id_produto] || 0} na venda</small></div>
         <button aria-label={"Adicionar " + p.nome} disabled={quantidades[p.id_produto] >= 9999}
           onClick={() => ajustar(p.id_produto, 1)}>+ 1</button>
       </div>)}
     </dialog>
-    <Form className="painel campos">
+    <button type="button" disabled={!itens.length && !guardada} onClick={alternarCarrinho}>{guardada?"Retomar venda guardada":"Guardar venda"}</button>
+    <Form operacao={operacao} className="painel campos">
       {itens.map(p => <Oculto key={p.id_produto} nome={"q_" + p.id_produto} valor={quantidades[p.id_produto]}/>)}
       <strong>Total {dinheiro(total)}</strong><Oculto nome="total" valor={total.toFixed(2)}/>
-      <Escolha titulo="Recebido em" nome="forma"/>
+      <Escolha titulo="Recebido em" nome="forma" valor={forma} aoMudar={pagar}/>
+      {forma==="Dinheiro" && <><Campo label="Dinheiro entregue (R$)" name="entregue" type="number" step=".01" min={total} value={entregue} onChange={e=>entregar(e.target.value)}/>
+      <strong>Troco {dinheiro(Math.max(0,Number(entregue)-total))}</strong></>}
       <button disabled={!total}>Concluir venda</button>
     </Form></>
 }

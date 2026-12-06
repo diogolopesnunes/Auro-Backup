@@ -144,3 +144,46 @@ class AtendimentoTest(unittest.TestCase):
         self.assertEqual(resposta.status_code, 200)
         self.assertEqual(resposta.json["dados"]["total"], "18.90")
         self.assertEqual(resposta.json["dados"]["itens"][0]["quantidade"], 1)
+
+    def test_ciclo_varejo_local(self):
+        def enviar(rota, **dados):
+            resposta=self.equipe.post(rota,data={"csrf":"teste","operacao":str(uuid4()),**dados})
+            self.assertEqual(resposta.status_code,302,resposta.get_data(as_text=True))
+            return resposta.location
+
+        enviar("/equipe/estoque",acao="codigo",produto=1,codigo="CAIXA12",unidades=12)
+        enviar("/equipe/compras",acao="pedir",produto=1,quantidade=14,custo="8",fornecedor="Distribuidora")
+        enviar("/equipe/compras",acao="receber",pedido=1,quantidade=12,vencimento="2026-12-30")
+        self.assertEqual(self.consultar("/equipe/compras")["pedidos"][0]["recebido"],12)
+        operacao=str(uuid4())
+        for _ in range(2):
+            venda=enviar("/equipe/balcao",operacao=operacao,q_1=2,total="37.80",forma="Cartão")
+        produto=self.consultar("/equipe/estoque")["produtos"][0]
+        self.assertEqual(produto["codigos"]["CAIXA12"],12)
+        self.assertEqual(produto["saldo"],10)
+        enviar(venda+"/troca",item=1,quantidade=1,motivo="Embalagem intacta",destino="estoque")
+        self.assertEqual(self.consultar("/equipe/estoque")["produtos"][0]["saldo"],11)
+        financeiro=self.consultar("/equipe/financeiro")
+        self.assertEqual(len(financeiro["pendentes"]),3)
+        self.assertTrue(self.consultar("/equipe/estatisticas")["linhas"])
+        enviar("/equipe/estoque",acao="inventario",contado_1=0,base_1=11)
+        self.assertEqual(self.consultar("/equipe/estoque")["produtos"][0]["saldo"],0)
+        self.assertIn(b"<svg",self.equipe.get("/equipe/etiqueta/1").data)
+
+    def test_parcelas_transferencia_e_troca(self):
+        def enviar(rota,**dados):
+            resp=self.equipe.post(rota,data=dict(csrf="teste",operacao=str(uuid4()),**dados))
+            self.assertEqual(resp.status_code,302,resp.data)
+            return resp.location
+        enviar("/equipe/financeiro",acao="receber",valor="10.01",parcelas=3,conta="Banco",
+               vencimento="2026-01-31",descricao="Parcelamento")
+        titulos=self.consultar("/equipe/financeiro")["pendentes"]
+        self.assertEqual([x["valor"] for x in titulos],["3.34","3.34","3.33"])
+        enviar("/equipe/financeiro",acao="baixar",titulo=titulos[0]["id_titulo"],taxa="0.04")
+        enviar("/equipe/financeiro",acao="transferir",conta="Banco",valor="5",descricao="Troco")
+        enviar("/equipe/balcao",q_1=1,total="18.90",forma="Dinheiro")
+        enviar("/equipe/comandas/1/troca",item=1,quantidade=1,produto=1,unidades=2,total_novo="37.80",
+               destino="avaria",motivo="Substituição",forma="Pix")
+        caixa=self.consultar("/equipe/caixa")["turnos"][0]
+        self.assertEqual(caixa["esperado_dinheiro"],"23.90")
+        self.assertEqual(caixa["esperado_pix"],"18.90")

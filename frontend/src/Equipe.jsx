@@ -1,3 +1,4 @@
+import {Troca} from "./Varejo";
 import Leitor from "./Leitor";
 import {Operacoes} from "./Balcao";
 import {Receber} from "./Caixa";
@@ -31,9 +32,10 @@ export function Login() {
 }
 export function Comandas({ comandas, historico }) {
   const [busca, setBusca] = useState("");
-  const lista = comandas.filter((c) =>
+  const [dia,filtrarDia]=useState("");
+  const lista = comandas.filter(c=>!dia || new Date(c.fechamento||c.abertura).toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"})===dia).filter((c) =>
     (
-      c.cliente +
+      (c.produtos_vendidos||"") + " " + c.cliente +
       " mesa " +
       c.mesa +
       " #" +
@@ -67,8 +69,9 @@ export function Comandas({ comandas, historico }) {
           </Form>
         </details>
       )}
+      {historico && <Campo label="Dia da venda" type="date" value={dia} onChange={e=>filtrarDia(e.target.value)}/>}
       <Campo
-        label="Buscar por mesa, cliente ou número"
+        label="Buscar por produto, mesa, cliente ou número"
         type="search"
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
@@ -407,6 +410,7 @@ export function Detalhe(inicial) {
           <Receber painelRef={pagamento} key={dados.saldo} saldo={dados.saldo} total={total}/>
         </>
       )}
+      <Troca c={dados.c} itens={dados.itens} produtos={dados.troca_produtos||[]}/>
       <Operacoes {...dados}/>
       <details className="painel">
         <summary>Mais opções</summary>

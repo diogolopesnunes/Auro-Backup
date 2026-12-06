@@ -1,5 +1,6 @@
 from uuid import uuid4
-from flask import abort, g, redirect, request, url_for
+from varejo import catalogo, iniciar_operacao, concluir
+from flask import abort, g, session, redirect, request, url_for
 from caixa import moeda, recebido, turno_aberto
 
 FORMAS = ("Pix","Cartão","Dinheiro")
@@ -10,8 +11,11 @@ def registrar_balcao(app, equipe, tela, evento, campo):
     @equipe
     def balcao(cur):
         if request.method == "GET":
-            cur.execute("SELECT id_produto,codigo_barras,nome,preco FROM produto WHERE ativo ORDER BY nome")
-            return tela("balcao", produtos=cur.fetchall())
+            return tela("balcao", produtos=catalogo(cur), operador=g.funcionario["id_usuario"])
+        repetida=iniciar_operacao(cur)
+        if repetida:
+            session["pdv_confirmado"]=request.form["operacao"]
+            return repetida
         turno = turno_aberto(cur)
         forma = campo("forma",10,True)
         if forma not in FORMAS:
@@ -27,7 +31,7 @@ def registrar_balcao(app, equipe, tela, evento, campo):
             if qtd is None or not 1 <= qtd <= 9999 or not chave[2:].isdigit():
                 abort(400,"Confira a quantidade.")
             cur.execute("""INSERT INTO comanda_item(id_comanda,id_produto,nome,unitario,quantidade)
-                        SELECT %s,id_produto,nome,preco,%s FROM produto WHERE id_produto=%s AND ativo
+                        SELECT %s,id_produto,concat_ws(' · ',nome,nullif(variacao,'')),preco,%s FROM produto WHERE id_produto=%s AND ativo
                         RETURNING quantidade*unitario AS subtotal""",(numero,qtd,chave[2:]))
             linha = cur.fetchone()
             if not linha:
@@ -35,10 +39,13 @@ def registrar_balcao(app, equipe, tela, evento, campo):
             total += linha["subtotal"]
         if total <= 0 or total != moeda(request.form.get("total","")):
             abort(409,"Confira os produtos e o preço atualizado.")
+        if forma=="Dinheiro" and request.form.get("entregue") and moeda(request.form["entregue"])<total:
+            abort(400,"O dinheiro entregue é insuficiente.")
         cur.execute("INSERT INTO pagamento(id_turno,id_comanda,forma,valor) VALUES (%s,%s,%s,%s)",(turno,numero,forma,total))
         cur.execute("UPDATE comanda SET situacao='Fechada',fechamento=clock_timestamp(),pago=%s WHERE id_comanda=%s",(total,numero))
         evento(cur,numero,"Venda no balcão · "+forma)
-        return redirect(url_for("detalhe",numero=numero))
+        session["pdv_confirmado"]=request.form["operacao"]
+        return concluir(cur,url_for("detalhe",numero=numero))
 
     @app.post("/equipe/comandas/<int:numero>/transferir")
     @equipe

@@ -76,7 +76,7 @@ export function Operacoes({c,itens,destinos,pagamentos}) {
       <label>Comanda de destino<select name="destino" defaultValue="" required><option value="">Selecione</option>
       {destinos.map(d=><option key={d.id_comanda} value={d.id_comanda}>#{d.id_comanda} · {d.cliente}</option>)}</select></label>
       <button>Confirmar transferência</button></Form></details>}
-    {estado.administrador && pagamentos.some(p=>Number(p.restante)>0 && p.forma_atual!=="Legado") &&
+    {pagamentos.some(p=>Number(p.restante)>0 && p.forma_atual!=="Legado") &&
       <details className="painel"><summary>Corrigir pagamento ou registrar devolução</summary><Form action={rota+"/ajustar"} className="campos">
       <label>Pagamento<select name="pagamento">{pagamentos.filter(p=>Number(p.restante)>0 && p.forma_atual!=="Legado").map(p=>
       <option key={p.id_pagamento} value={p.id_pagamento}>#{p.id_pagamento} · {p.forma_atual} · {dinheiro(p.restante)}</option>)}</select></label>

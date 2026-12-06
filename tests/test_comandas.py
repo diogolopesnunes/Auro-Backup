@@ -35,8 +35,8 @@ class AtendimentoTest(unittest.TestCase):
         self.app = app
         with banco() as cur:
             cur.execute((Path(__file__).resolve().parents[1] / "database/definitivo.sql").read_text())
-            cur.execute("""INSERT INTO usuario(nome,email,cpf,senha,tipo)
-                           VALUES('Equipe','teste@example.test','00000000001','teste',1)
+            cur.execute("""INSERT INTO usuario(nome,email,cpf,senha,tipo,atendimento)
+                           VALUES('Equipe','teste@example.test','00000000001','teste',1,true)
                            RETURNING id_usuario""")
             self.operador = cur.fetchone()["id_usuario"]
             cur.execute("INSERT INTO produto(nome,preco) VALUES ('Heineken',18.90) RETURNING id_produto")
@@ -122,9 +122,6 @@ class AtendimentoTest(unittest.TestCase):
         venda=postar("/equipe/balcao",q_1=2,total="37.80",forma="Dinheiro")
         self.assertEqual(venda.status_code,302)
         rota=venda.location+"/ajustar"
-        self.assertEqual(postar(rota,pagamento=1,forma="Pix",motivo="Correção").status_code,403)
-        with banco() as cur:
-            cur.execute("UPDATE usuario SET tipo=2 WHERE id_usuario=%s",(self.operador,))
         self.assertEqual(postar(rota,pagamento=1,forma="Pix",motivo="Correção").status_code,302)
         self.assertEqual(postar(rota,pagamento=1,forma="devolver",valor="10",confirmado="on",motivo="Devolução parcial").status_code,302)
         turno=self.equipe.get("/equipe/caixa",headers={"Accept":"application/json"}).json["dados"]["turnos"][0]

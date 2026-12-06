@@ -48,20 +48,19 @@ def marca(arquivo):
 
 
 @app.cli.command("criar-funcionario")
-@click.option("--administrador", "--desenvolvedor", is_flag=True)
-@click.option("--equipe", "--admin", "perfil_equipe", is_flag=True, help="Permite gerenciar o catálogo.")
+@click.option("--administrador", "--desenvolvedor", "--equipe", "--admin", is_flag=True, hidden=True, expose_value=False)
 @click.option("--nome", prompt=True)
 @click.option("--cpf", prompt=True)
 @click.option("--email", prompt=True)
 @click.password_option()
-def criar_funcionario(nome, cpf, email, password, perfil_equipe, administrador):
-    """Provisiona uma conta da equipe, inclusive o primeiro administrador."""
+def criar_funcionario(nome, cpf, email, password):
+    """Provisiona uma conta da equipe."""
     if not re.fullmatch(r"[0-9]{11}", cpf) or len(password) < 8 or len(password.encode()) > 72:
         raise click.ClickException("Informe CPF com 11 dígitos e senha de 8 caracteres a 72 bytes.")
     with banco() as cur:
         cur.execute("""INSERT INTO usuario (nome,cpf,email,senha,tipo,atendimento)
-                       VALUES (%s,%s,%s,%s,%s,true)""",
-                    (nome, cpf, email, generate_password_hash(password).decode(), 2 if administrador else int(perfil_equipe)))
+                       VALUES (%s,%s,%s,%s,1,true)""",
+                    (nome, cpf, email, generate_password_hash(password).decode()))
 
 
 @app.template_filter("real")
@@ -82,8 +81,6 @@ def formularios():
 def tela(pagina, **dados):
     interno = request.path.startswith("/equipe")
     estado = dict(loja=LOJA, pagina=pagina, dados=dados, mensagens=get_flashed_messages(),
-                  admin=bool(getattr(g, "funcionario", {}).get("tipo") in (1, 2)),
-                  administrador=getattr(g, "funcionario", {}).get("tipo") == 2,
                   csrf=session.setdefault("csrf", secrets.token_urlsafe(32)) if interno else None)
     if request.headers.get("Accept") == "application/json":
         return jsonify(estado)
@@ -122,8 +119,8 @@ def equipe(func):
         if not session.get("funcionario"):
             return redirect(url_for("login"))
         with banco() as cur:
-            cur.execute("""SELECT id_usuario,nome,tipo FROM usuario WHERE id_usuario=%s
-                           AND situacao=0 AND (tipo IN (1,2) OR atendimento)""", (session["funcionario"],))
+            cur.execute("""SELECT id_usuario,nome FROM usuario WHERE id_usuario=%s
+                           AND situacao=0 AND atendimento""", (session["funcionario"],))
             g.funcionario = cur.fetchone()
             if not g.funcionario:
                 session.clear()
@@ -163,7 +160,7 @@ def login():
             if not limitar(cur, "login", 15):
                 abort(429, "Aguarde um minuto para tentar novamente.")
             cur.execute("""SELECT id_usuario,senha,tipo FROM usuario WHERE cpf=%s AND situacao=0
-                           AND (tipo IN (1,2) OR atendimento) FOR UPDATE""", (cpf,))
+                           AND atendimento FOR UPDATE""", (cpf,))
             conta = cur.fetchone()
             if conta:
                 antigo = not conta["senha"].startswith(("$2a$", "$2b$", "$2y$"))
@@ -175,7 +172,7 @@ def login():
                                     (generate_password_hash(senha).decode(), conta["id_usuario"]))
                     session.clear()
                     session["funcionario"] = conta["id_usuario"]
-                    return redirect(url_for("ganhos" if conta["tipo"] == 2 else "comandas"))
+                    return redirect(url_for("comandas"))
         flash("CPF ou senha inválidos para o atendimento.")
     return tela("login")
 
@@ -189,10 +186,7 @@ def sair():
 @app.route("/equipe/produtos", methods=["GET", "POST"])
 @equipe
 def produtos(cur):
-    admin = g.funcionario["tipo"] in (1, 2)
     if request.method == "POST":
-        if not admin:
-            abort(403, "A edição do catálogo exige o perfil Equipe ou Administrador.")
         identificador = request.form.get("produto", type=int)
         if request.form.get("acao") == "situacao":
             cur.execute("UPDATE produto SET ativo=%s WHERE id_produto=%s",
@@ -223,16 +217,14 @@ def produtos(cur):
         return redirect(url_for("produtos"))
     busca = request.args.get("busca", "")[:120]
     cur.execute("""SELECT id_produto,codigo_barras,nome,preco,descricao,ativo,imagem IS NOT NULL AS foto FROM produto
-                   WHERE (ativo OR %s) AND nome ILIKE %s ORDER BY ativo DESC,nome,id_produto""",
-                (admin, "%" + busca + "%"))
-    return tela("produtos", produtos=cur.fetchall(), admin=admin, busca=busca)
+                   WHERE nome ILIKE %s ORDER BY ativo DESC,nome,id_produto""",
+                ("%" + busca + "%",))
+    return tela("produtos", produtos=cur.fetchall(), admin=True, busca=busca)
 
 
 @app.get("/equipe/produtos/codigo/<codigo>")
 @equipe
 def consultar_codigo(cur, codigo):
-    if g.funcionario["tipo"] not in (1, 2):
-        abort(403)
     if not re.fullmatch(r"(?:[0-9]{8}|[0-9]{12,14})", codigo):
         abort(400)
     cur.execute("SELECT nome FROM produto WHERE codigo_barras=%s", (codigo,))

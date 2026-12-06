@@ -55,7 +55,7 @@ function Navegacao() {
     </div>
     <div id="outras-areas" className={aberto ? "outras aberto" : "outras"}>
       <strong className="grupo-menu">Consultas</strong>{links(consultas)}
-      {estado.administrador && <><strong className="grupo-menu">Administração</strong>{links(gestao)}</>}
+      <strong className="grupo-menu">Gestão</strong>{links(gestao)}
       <Form action="/equipe/sair"><button className="texto">Sair da conta</button></Form>
     </div>
   </nav>;

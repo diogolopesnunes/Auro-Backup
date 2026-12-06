@@ -21,8 +21,6 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
     @app.route("/equipe/administradores", methods=["GET", "POST"])
     @equipe
     def administradores(cur):
-        if g.funcionario["tipo"] != 2:
-            abort(403)
         if request.method == "POST":
             editar = bool(request.form.get("id"))
             dados = (campo("nome",150,True), campo("cpf",11,True), campo("email",254,True))
@@ -35,7 +33,7 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
             try:
                 if editar:
                     cur.execute("""UPDATE usuario SET nome=%s,cpf=%s,email=%s,
-                                senha=coalesce(%s,senha) WHERE id_usuario=%s AND tipo=1""",
+                                senha=coalesce(%s,senha) WHERE id_usuario=%s AND atendimento""",
                                 (*dados,segredo,request.form.get("id",type=int)))
                     if not cur.rowcount:
                         abort(404)
@@ -45,14 +43,12 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
             except UniqueViolation:
                 abort(409,"CPF ou e-mail já cadastrado.")
             return redirect(request.path)
-        cur.execute("SELECT id_usuario,nome,cpf,email,tipo,situacao FROM usuario WHERE tipo IN (1,2) OR atendimento ORDER BY lower(nome),id_usuario")
+        cur.execute("SELECT id_usuario,nome,cpf,email,situacao FROM usuario WHERE atendimento ORDER BY lower(nome),id_usuario")
         return tela("administradores", contas=cur.fetchall())
 
     @app.post("/equipe/despesas")
     @equipe
     def registrar_despesa(cur):
-        if g.funcionario["tipo"] != 2:
-            abort(403)
         dia = data_valida(request.form.get("data"))
         valor = moeda(request.form.get("valor", ""))
         if valor <= 0:
@@ -69,8 +65,6 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
     @app.get("/equipe/ganhos")
     @equipe
     def ganhos(cur):
-        if g.funcionario["tipo"] != 2:
-            abort(403)
         dia = data_valida(request.args["dia"]) if "dia" in request.args else datetime.now(fuso).date()
         cur.execute("""SELECT count(*) FILTER(WHERE venda) AS quantidade, coalesce(sum(valor),0) AS recebido FROM lancamento_caixa
                        WHERE (recebido_em AT TIME ZONE %s)::date=%s""",(fuso.key,dia))

@@ -75,8 +75,6 @@ def registrar_balcao(app, equipe, tela, evento, campo):
     @app.post("/equipe/comandas/<int:numero>/ajustar")
     @equipe
     def ajustar(cur,numero):
-        if g.funcionario["tipo"]!=2:
-            abort(403)
         cur.execute("SELECT situacao FROM comanda WHERE id_comanda=%s FOR UPDATE",(numero,))
         if not cur.fetchone():
             abort(404)

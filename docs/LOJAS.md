@@ -6,7 +6,7 @@ Cada loja usa um projeto Vercel com domínio, banco PostgreSQL e chave de sessã
 2. Importe o mesmo repositório em outro projeto da Vercel, configure a branch de produção desejada e atribua um domínio próprio ao projeto.
 3. Nas variáveis de ambiente desse projeto, defina DATABASE_URL e uma SECRET_KEY exclusiva. Configure um banco de testes separado para Preview.
 4. Configure a identidade abaixo e faça um novo deploy. Use imagens públicas com URL HTTPS direta. Escolha uma cor primária escura o suficiente para o texto branco dos botões.
-5. Com o ambiente local apontando para o novo banco, execute `flask --app main criar-funcionario --administrador` para cadastrar o responsável pela loja. Acesse /equipe/login no domínio dela. Produtos, comandas, funcionários e caixa pertencem ao respectivo banco.
+5. Com o ambiente local apontando para o novo banco, execute `flask --app main criar-funcionario` para cadastrar o responsável pela loja. Acesse /equipe/login no domínio dela. Produtos, comandas, funcionários e caixa pertencem ao respectivo banco.
 
 | Variável opcional | Uso |
 |---|---|

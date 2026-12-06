@@ -479,8 +479,8 @@ dialog::backdrop {
 .escolha input:checked + span { background: var(--verde); color: white; font-weight: 750; }
 .escolha input:focus-visible + span { outline: 2px solid var(--escuro); outline-offset: -3px; }
 
-.filtros-equipe { display:grid; grid-template-columns:minmax(12rem,2fr) 1fr 1fr auto; gap:12px; align-items:end; }
-.usuario-equipe { display:grid; grid-template-columns:minmax(0,2fr) 1fr 1fr 6rem; align-items:center; }
+.filtros-equipe { display:grid; grid-template-columns:minmax(12rem,2fr) 1fr auto; gap:12px; align-items:end; }
+.usuario-equipe { display:grid; grid-template-columns:minmax(0,2fr) 1fr 6rem; align-items:center; }
 @media (max-width:700px) {
   .filtros-equipe, .usuario-equipe { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .filtros-equipe > :first-child, .usuario-equipe > div { grid-column:1/-1; }

@@ -145,4 +145,7 @@ CREATE TABLE despesa (
 );
 CREATE INDEX despesa_data ON despesa(data);
 
+-- Origem: migrations/008_acesso_equipe.sql
+UPDATE usuario SET atendimento=true WHERE tipo IN (1,2) AND NOT atendimento;
+
 COMMIT;

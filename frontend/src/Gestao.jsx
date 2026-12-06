@@ -11,17 +11,12 @@ function Conta({conta={}}) {
     <button>Salvar cadastro</button>
   </Form>
 }
-function perfilConta(tipo) {
-  return tipo === 2 ? "Administrador" : tipo === 1 ? "Equipe" : "Atendente";
-}
-
 function normalizar(texto) {
   return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
 export function Pessoas({contas}) {
   const [busca, buscar] = useState("");
-  const [perfil, filtrarPerfil] = useState("");
   const [situacao, filtrarSituacao] = useState("");
   const [conta, selecionar] = useState(null);
   const dialog = useRef(null);
@@ -32,7 +27,6 @@ export function Pessoas({contas}) {
   const termo = normalizar(busca);
   const cpf = /^[\d.\s-]+$/.test(termo) ? termo.replace(/\D/g, "") : "";
   const resultados = contas.filter(c =>
-    (!perfil || perfilConta(c.tipo) === perfil) &&
     (!situacao || (c.situacao === 0 ? "Ativo" : "Inativo") === situacao) &&
     (!termo || normalizar(c.nome).includes(termo) || normalizar(c.email).includes(termo) || (cpf && c.cpf.includes(cpf)))
   );
@@ -42,21 +36,18 @@ export function Pessoas({contas}) {
     </header>
     <section className="painel filtros-equipe" aria-label="Filtros de usuários">
       <Campo type="search" label="Buscar por nome, e-mail ou CPF" value={busca} onChange={e => buscar(e.target.value)}/>
-      <label>Perfil<select value={perfil} onChange={e => filtrarPerfil(e.target.value)}>
-        <option value="">Todos</option>{["Equipe","Administrador","Atendente"].map(p => <option key={p}>{p}</option>)}
-      </select></label>
       <label>Situação<select value={situacao} onChange={e => filtrarSituacao(e.target.value)}>
         <option value="">Todas</option><option>Ativo</option><option>Inativo</option>
       </select></label>
-      <button className="secundario" onClick={() => {buscar(""); filtrarPerfil(""); filtrarSituacao("");}}>Limpar filtros</button>
+      <button className="secundario" onClick={() => {buscar(""); filtrarSituacao("");}}>Limpar filtros</button>
     </section>
     <section className="painel"><h2>Usuários</h2>
       <p role="status">{resultados.length} de {contas.length}</p>
       {resultados.length === 0 && <p>Nenhum usuário encontrado.</p>}
       <ul>{resultados.map(c => <li className="usuario-equipe" key={c.id_usuario}>
         <div><strong>{c.nome}</strong><small>{c.email}</small></div>
-        <span>{perfilConta(c.tipo)}</span><span>{c.situacao === 0 ? "Ativo" : "Inativo"}</span>
-        {c.tipo === 1 && <button className="secundario" aria-label={"Editar " + c.nome} onClick={() => selecionar(c)}>Editar</button>}
+        <span>{c.situacao === 0 ? "Ativo" : "Inativo"}</span>
+        <button className="secundario" aria-label={"Editar " + c.nome} onClick={() => selecionar(c)}>Editar</button>
       </li>)}</ul>
     </section>
     <dialog ref={dialog} aria-labelledby="titulo-funcionario" onClose={() => selecionar(null)}>

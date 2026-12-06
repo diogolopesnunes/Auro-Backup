@@ -541,3 +541,17 @@ main .grade { margin-top:12px; }
   .outras.aberto { display:grid; grid-template-columns:1fr 1fr; padding:4px 8px 8px; }
   .outras .grupo-menu, .outras form { grid-column:1/-1; }
 }
+
+.resumo-valores { display:flex; flex-wrap:wrap; gap:10px 22px; align-items:baseline; margin:0; font-variant-numeric:tabular-nums; }
+.resumo-valores dt { font-size:.9rem; }
+.resumo-valores dd { margin:0; font-size:1.2rem; font-weight:700; }
+.resumo-valores .valor-principal { color:var(--verde); }
+.resumo-valores .valor-principal dd { font-size:1.5rem; }
+.resumo-dia { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-bottom:16px; }
+.rodape-consumo { justify-content:flex-end; gap:10px; }
+@media (max-width:680px) {
+  .cab-comanda { flex-direction:column; align-items:stretch; }
+  .resumo-dia { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .resumo-dia .valor-principal { grid-column:1/-1; border-top:1px solid var(--linha); padding-top:8px; }
+  .rodape-consumo button { flex:1; }
+}

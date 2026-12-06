@@ -2,11 +2,11 @@ import {Escolha} from "./Escolha";
 import React, {useState} from "react";
 import {Campo, Form, Oculto, dinheiro} from "./ui";
 
-export function Receber({saldo, total}) {
+export function Receber({saldo, total, painelRef}) {
   const [modo, escolher] = useState("inteiro");
   const [pessoas, dividir] = useState(2);
   const parcela = Math.ceil(Math.round(Number(saldo)*100)/Math.max(1,pessoas))/100;
-  return <details className="painel"><summary>Receber pagamento · {dinheiro(saldo)} em aberto</summary>
+  return <details ref={painelRef} className="painel"><summary>Receber pagamento · {dinheiro(saldo)} em aberto</summary>
     {Number(saldo) > 0 ? <Form className="campos">
       <Oculto nome="saldo" valor={Number(saldo).toFixed(2)}/>
       <Escolha titulo="Como receber" nome="modo" valor={modo} aoMudar={escolher}

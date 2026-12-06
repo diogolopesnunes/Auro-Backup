@@ -63,11 +63,12 @@ export function Ganhos({dia, recebido, quantidade, inicio, fim, produtos, despes
       <Campo label="Dia do recebimento" type="date" name="dia" defaultValue={dia} required/>
       <button>Consultar</button>
     </form>
-    <section className="painel"><h2>Total recebido</h2>
-      <strong>{dinheiro(recebido)}</strong>
-      <p>{quantidade} {quantidade === 1 ? "pagamento" : "pagamentos"}</p>
-      <p>Despesas pagas: {dinheiro(saidas)}</p><strong>Saldo do dia: {dinheiro(saldo)}</strong>
-    </section><section className="painel"><h2>Despesas do dia</h2>
+    <dl className="painel resumo-valores resumo-dia">
+      <div><dt>Recebimentos</dt><dd>{dinheiro(recebido)}</dd><small>{quantidade} {quantidade === 1 ? "pagamento" : "pagamentos"}</small></div>
+      <div><dt>Despesas pagas</dt><dd>{dinheiro(saidas)}</dd></div>
+      <div className="valor-principal"><dt>Saldo do dia</dt><dd>{dinheiro(saldo)}</dd></div>
+    </dl>
+    <section className="painel"><h2>Despesas do dia</h2>
       {despesas.map((d,i)=><p key={i}>{d.categoria} · {d.descricao} · {dinheiro(d.valor)}</p>)}
       {!despesas.length && <p>Nenhuma despesa registrada.</p>}
       <details><summary>Registrar despesa paga</summary><Form action="/equipe/despesas" className="campos">

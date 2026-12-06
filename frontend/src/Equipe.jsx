@@ -222,6 +222,7 @@ export function Detalhe(inicial) {
     [ocupado, setOcupado] = useState(false);
   const dialog = useRef(null),
     pendente = useRef(null);
+  const pagamento = useRef(null);
   const { c, itens, total, catalogo, eventos } = dados,
     aberta = c.situacao === "Aberta";
   async function ajustar(acao, campos) {
@@ -292,7 +293,11 @@ export function Detalhe(inicial) {
           <h1>{c.cliente || "Comanda avulsa"}</h1>
           {c.mesa && "Mesa " + c.mesa}
         </div>
-        <strong>{dinheiro(total)}</strong>
+        <dl className="resumo-valores">
+          <div><dt>Consumo</dt><dd>{dinheiro(total)}</dd></div>
+          <div><dt>Recebido</dt><dd>{dinheiro(dados.pago)}</dd></div>
+          {aberta && <div className="valor-principal"><dt>Falta receber</dt><dd>{dinheiro(dados.saldo)}</dd></div>}
+        </dl>
       </header>
       {aviso}
       <section className="painel itens">
@@ -388,8 +393,7 @@ export function Detalhe(inicial) {
                 </div>
               ))}
           </dialog>
-          <p>Já recebido: {dinheiro(dados.pago)}</p>
-          <Receber key={dados.saldo} saldo={dados.saldo} total={total}/>
+          <Receber painelRef={pagamento} key={dados.saldo} saldo={dados.saldo} total={total}/>
         </>
       )}
       <Operacoes {...dados}/>
@@ -435,10 +439,14 @@ export function Detalhe(inicial) {
       </details>
       {aberta && (
         <div className="rodape-consumo">
-          <b>{dinheiro(total)}</b>
-          <button onClick={() => dialog.current.showModal()}>
+          <button className="secundario" onClick={() => dialog.current.showModal()}>
             Adicionar produto
           </button>
+          <button onClick={() => {
+            pagamento.current.open = true;
+            pagamento.current.scrollIntoView({block: "center"});
+            pagamento.current.querySelector("summary").focus({preventScroll:true});
+          }}>{Number(dados.saldo) > 0 ? "Receber" : "Fechar comanda"}</button>
         </div>
       )}
     </div>

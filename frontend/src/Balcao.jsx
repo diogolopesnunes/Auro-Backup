@@ -5,6 +5,8 @@ import {Campo, Form, Oculto, dinheiro, estado} from "./ui";
 export function Balcao({produtos}) {
   const [quantidades, setQuantidades] = useState({});
   const [busca, setBusca] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [aviso, avisar] = useState("");
   const catalogo = useRef(null);
   const itens = produtos.filter(p => quantidades[p.id_produto] > 0);
   const encontrados = produtos.filter(p => p.nome.toLowerCase().includes(busca.trim().toLowerCase()));
@@ -18,6 +20,17 @@ export function Balcao({produtos}) {
   return <><h1>Venda rápida no balcão</h1>
     <section className="painel itens">
       <h2>Itens da venda</h2>
+      <form className="campos" onSubmit={e=>{
+        e.preventDefault();
+        const p = produtos.find(item=>item.codigo_barras === codigo.trim());
+        if (!p) {avisar("Código não encontrado entre os produtos ativos."); return;}
+        if (quantidades[p.id_produto]>=9999) {avisar("Quantidade máxima atingida."); return;}
+        ajustar(p.id_produto,1); setCodigo(""); avisar(p.nome+" adicionado.");
+      }}>
+        <Campo label="Ler código de barras" value={codigo} onChange={e=>setCodigo(e.target.value)} required inputMode="numeric"/>
+        <button className="secundario">Adicionar pelo código</button>
+      </form>
+      <p role="status">{aviso}</p>
       {itens.length === 0 && <p>Nenhum produto adicionado.</p>}
       {itens.map(p => <article className="item" key={p.id_produto}>
         <div><strong>{p.nome}</strong><small>{dinheiro(p.preco)} por unidade</small></div>

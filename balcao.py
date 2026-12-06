@@ -10,7 +10,7 @@ def registrar_balcao(app, equipe, tela, evento, campo):
     @equipe
     def balcao(cur):
         if request.method == "GET":
-            cur.execute("SELECT id_produto,nome,preco FROM produto WHERE ativo ORDER BY nome")
+            cur.execute("SELECT id_produto,codigo_barras,nome,preco FROM produto WHERE ativo ORDER BY nome")
             return tela("balcao", produtos=cur.fetchall())
         turno = turno_aberto(cur)
         forma = campo("forma",10,True)

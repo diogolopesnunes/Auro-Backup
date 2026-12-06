@@ -1,4 +1,6 @@
 import re
+from uuid import UUID
+from caixa import moeda
 from datetime import date, datetime
 
 from flask import abort, g, redirect, request
@@ -46,6 +48,24 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
         cur.execute("SELECT id_usuario,nome,cpf,email,tipo,situacao FROM usuario WHERE tipo IN (1,2) OR atendimento ORDER BY lower(nome),id_usuario")
         return tela("administradores", contas=cur.fetchall())
 
+    @app.post("/equipe/despesas")
+    @equipe
+    def registrar_despesa(cur):
+        if g.funcionario["tipo"] != 2:
+            abort(403)
+        dia = data_valida(request.form.get("data"))
+        valor = moeda(request.form.get("valor", ""))
+        if valor <= 0:
+            abort(400, "Informe um valor maior que zero.")
+        try:
+            operacao = str(UUID(request.form.get("operacao", "")))
+        except ValueError:
+            abort(400, "Operação inválida.")
+        cur.execute("""INSERT INTO despesa(data,descricao,categoria,valor,operador,operacao)
+                    VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT(operacao) DO NOTHING""",
+                    (dia,campo("descricao",150,True),campo("categoria",40,True),valor,g.funcionario["id_usuario"],operacao))
+        return redirect("/equipe/ganhos?dia=" + dia.isoformat())
+
     @app.get("/equipe/ganhos")
     @equipe
     def ganhos(cur):
@@ -55,6 +75,10 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
         cur.execute("""SELECT count(*) FILTER(WHERE venda) AS quantidade, coalesce(sum(valor),0) AS recebido FROM lancamento_caixa
                        WHERE (recebido_em AT TIME ZONE %s)::date=%s""",(fuso.key,dia))
         resumo = cur.fetchone()
+        cur.execute("SELECT descricao,categoria,valor FROM despesa WHERE data=%s ORDER BY id_despesa DESC",(dia,))
+        despesas = cur.fetchall()
+        saidas = sum(d["valor"] for d in despesas)
+        resumo.update(despesas=despesas, saidas=saidas, saldo=resumo["recebido"]-saidas)
         inicio = data_valida(request.args.get("inicio", dia.isoformat()))
         fim = data_valida(request.args.get("fim", dia.isoformat()))
         if inicio > fim:

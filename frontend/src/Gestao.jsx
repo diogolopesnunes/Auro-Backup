@@ -66,7 +66,7 @@ export function Pessoas({contas}) {
     </dialog>
   </>;
 }
-export function Ganhos({dia, recebido, quantidade, inicio, fim, produtos}) {
+export function Ganhos({dia, recebido, quantidade, inicio, fim, produtos, despesas, saidas, saldo}) {
   return <><h1>Ganhos do dia</h1>
     <form method="get" className="painel campos">
       <Campo label="Dia do recebimento" type="date" name="dia" defaultValue={dia} required/>
@@ -75,6 +75,16 @@ export function Ganhos({dia, recebido, quantidade, inicio, fim, produtos}) {
     <section className="painel"><h2>Total recebido</h2>
       <strong>{dinheiro(recebido)}</strong>
       <p>{quantidade} {quantidade === 1 ? "pagamento" : "pagamentos"}</p>
+      <p>Despesas pagas: {dinheiro(saidas)}</p><strong>Saldo do dia: {dinheiro(saldo)}</strong>
+    </section><section className="painel"><h2>Despesas do dia</h2>
+      {despesas.map((d,i)=><p key={i}>{d.categoria} · {d.descricao} · {dinheiro(d.valor)}</p>)}
+      {!despesas.length && <p>Nenhuma despesa registrada.</p>}
+      <details><summary>Registrar despesa paga</summary><Form action="/equipe/despesas" className="campos">
+        <Campo name="data" label="Data do pagamento" defaultValue={dia} type="date" required/>
+        <Campo name="descricao" label="Descrição" maxLength={150} required/>
+        <Campo name="categoria" label="Categoria" placeholder="Ex. Fornecedores" maxLength={40} required/>
+        <Campo name="valor" label="Valor pago (R$)" type="number" min=".01" step=".01" required/>
+        <button>Registrar despesa</button></Form></details>
     </section><section className="painel"><h2>Produtos mais vendidos</h2>
       <form className="campos"><input type="hidden" name="dia" value={dia}/>
       <Campo label="De" type="date" name="inicio" defaultValue={inicio} required/>

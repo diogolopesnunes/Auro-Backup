@@ -77,13 +77,11 @@ class AtendimentoTest(unittest.TestCase):
         self.assertEqual(self.adicionar(self.equipe, operacao), 409)
         self.assertEqual(self.consultar(codigo)["total"], "57.80")
 
-    def test_sincronizacao_e_acesso(self):
+    def test_recarregar_e_acesso(self):
         rota = self.abrir()
-        versao = self.consultar(rota)["eventos"][0]["id_evento"]
         outra = self.sessao()
-        url = f"{rota}?versao={versao}"
+        url = rota
         headers = {"Accept":"application/json"}
-        self.assertEqual(outra.get(url,headers=headers).status_code,204)
         self.adicionar(self.equipe,str(uuid4()))
         self.assertEqual(outra.get(url,headers=headers).json["dados"]["total"],"18.90")
         self.assertEqual(self.publico.get(url).status_code,302)

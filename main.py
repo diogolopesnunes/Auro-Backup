@@ -1,3 +1,5 @@
+import json
+from urllib.request import Request, urlopen
 import hashlib
 import hmac
 import io
@@ -201,23 +203,51 @@ def produtos(cur):
             preco = campo("preco", 13, True).replace(",", ".")
             if not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?", preco):
                 abort(400, "Informe um preço positivo ou zero, com até duas casas decimais.")
+            codigo = campo("codigo_barras", 14) or None
+            if codigo and not re.fullmatch(r"(?:[0-9]{8}|[0-9]{12,14})", codigo):
+                abort(400, "Confira o código de barras.")
             imagem = imagem_enviada()
-            if identificador:
-                cur.execute("""UPDATE produto SET nome=%s,descricao=%s,preco=%s,
-                               imagem=CASE WHEN %s THEN NULL ELSE COALESCE(%s,imagem) END
-                               WHERE id_produto=%s""",
-                            (nome, descricao, Decimal(preco), "remover_imagem" in request.form, imagem, identificador))
-            else:
-                cur.execute("INSERT INTO produto(nome,descricao,preco,imagem) VALUES(%s,%s,%s,%s)",
-                            (nome, descricao, Decimal(preco), imagem))
+            try:
+                if identificador:
+                    cur.execute("""UPDATE produto SET codigo_barras=%s,nome=%s,descricao=%s,preco=%s,
+                                   imagem=CASE WHEN %s THEN NULL ELSE COALESCE(%s,imagem) END
+                                   WHERE id_produto=%s""",
+                                (codigo, nome, descricao, Decimal(preco), "remover_imagem" in request.form, imagem, identificador))
+                else:
+                    cur.execute("INSERT INTO produto(codigo_barras,nome,descricao,preco,imagem) VALUES(%s,%s,%s,%s,%s)",
+                                (codigo, nome, descricao, Decimal(preco), imagem))
+            except psycopg2.errors.UniqueViolation:
+                abort(409, "Código já cadastrado em outro produto.")
         if not cur.rowcount:
             abort(404, "Produto não encontrado.")
         return redirect(url_for("produtos"))
     busca = request.args.get("busca", "")[:120]
-    cur.execute("""SELECT id_produto,nome,preco,descricao,ativo,imagem IS NOT NULL AS foto FROM produto
+    cur.execute("""SELECT id_produto,codigo_barras,nome,preco,descricao,ativo,imagem IS NOT NULL AS foto FROM produto
                    WHERE (ativo OR %s) AND nome ILIKE %s ORDER BY ativo DESC,nome,id_produto""",
                 (admin, "%" + busca + "%"))
     return tela("produtos", produtos=cur.fetchall(), admin=admin, busca=busca)
+
+
+@app.get("/equipe/produtos/codigo/<codigo>")
+@equipe
+def consultar_codigo(cur, codigo):
+    if g.funcionario["tipo"] not in (1, 2):
+        abort(403)
+    if not re.fullmatch(r"(?:[0-9]{8}|[0-9]{12,14})", codigo):
+        abort(400)
+    cur.execute("SELECT nome FROM produto WHERE codigo_barras=%s", (codigo,))
+    existente = cur.fetchone()
+    if existente:
+        return jsonify(cadastrado=True, nome=existente["nome"])
+    url = f"https://world.openfoodfacts.org/api/v2/product/{codigo}.json?fields=product_name,product_name_pt"
+    consulta = Request(url, headers={"User-Agent":"AuroCervejaria/1.0 (https://github.com/diogolopesnunes/Auro-Backup)"})
+    try:
+        with urlopen(consulta, timeout=3) as resposta:
+            produto = json.load(resposta).get("product") or {}
+            nome = produto.get("product_name_pt") or produto.get("product_name") or ""
+    except (OSError, ValueError):
+        nome = ""
+    return jsonify(cadastrado=False, nome=nome[:120])
 
 
 def imagem_enviada():
@@ -297,10 +327,6 @@ def detalhe(cur, numero):
     comanda = cur.fetchone()
     if not comanda:
         abort(404, "Comanda não encontrada.")
-    if request.method == "GET" and "versao" in request.args:
-        cur.execute("SELECT coalesce(max(id_evento),0) AS versao FROM comanda_evento WHERE id_comanda=%s",(numero,))
-        if cur.fetchone()["versao"] == request.args.get("versao",type=int):
-            return "", 204
     itens, total = itens_comanda(cur, numero)
     pago = recebido(cur, numero)
     if request.method == "POST":

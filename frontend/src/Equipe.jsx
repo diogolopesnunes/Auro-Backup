@@ -1,6 +1,6 @@
 import {Operacoes} from "./Balcao";
 import {Receber} from "./Caixa";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { Campo, Form, Oculto, dinheiro, estado } from "./ui";
 export function Login() {
   return (
@@ -100,15 +100,44 @@ export function Comandas({ comandas, historico }) {
   );
 }
 function EditorProduto({ p = {} }) {
+  const [codigo, setCodigo] = useState(p.codigo_barras || "");
+  const [nome, setNome] = useState(p.nome || "");
+  const [aviso, avisar] = useState("");
+  const consulta = useRef(0);
+  async function identificar() {
+    if (!/^(?:[0-9]{8}|[0-9]{12,14})$/.test(codigo)) {
+      avisar("Informe um código de 8, 12, 13 ou 14 dígitos.");
+      return;
+    }
+    const tentativa = ++consulta.current;
+    avisar("Buscando produto…");
+    try {
+      const r = await fetch("/equipe/produtos/codigo/" + codigo);
+      if (!r.ok) throw Error();
+      const produto = await r.json();
+      if (consulta.current !== tentativa) return;
+      if (produto.nome && !produto.cadastrado) setNome(produto.nome);
+      avisar(produto.cadastrado ? "Já cadastrado: " + produto.nome : produto.nome
+        ? "Nome encontrado no Open Food Facts. Confira o preço antes de salvar." : "Informe o nome e o preço para cadastrar.");
+    } catch {
+      if (consulta.current === tentativa) avisar("Consulta indisponível. Preencha o nome e o preço.");
+    }
+  }
   return (
     <Form className="campos" encType="multipart/form-data">
       {p.id_produto && <Oculto nome="produto" valor={p.id_produto} />}
+      <Campo label="Código de barras (opcional)" name="codigo_barras" inputMode="numeric"
+        pattern="([0-9]{8}|[0-9]{12,14})" maxLength={14} value={codigo}
+        onChange={e=>{consulta.current++; setCodigo(e.target.value); avisar("");}}
+        onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); if(!p.id_produto) identificar();}}}/>
+      {!p.id_produto && <button type="button" className="secundario" onClick={identificar}>Buscar pelo código</button>}
+      {aviso && <p role="status">{aviso}</p>}
       <Campo
         label="Nome"
         name="nome"
         required
         maxLength="120"
-        defaultValue={p.nome}
+        value={nome} onChange={e=>{consulta.current++; setNome(e.target.value); avisar("");}}
       />
       <Campo
         label="Preço (R$)"
@@ -195,42 +224,6 @@ export function Detalhe(inicial) {
     pendente = useRef(null);
   const { c, itens, total, catalogo, eventos } = dados,
     aberta = c.situacao === "Aberta";
-  const [semConexao, setSemConexao] = useState(false);
-  const geracao = useRef(0);
-  const versao = eventos[0]?.id_evento || 0;
-  useEffect(() => {
-    const controlador = new AbortController();
-    let consultando = false;
-    async function sincronizar() {
-      if (document.hidden || consultando || ocupado) return;
-      consultando = true;
-      const inicio = geracao.current;
-      try {
-        const resposta = await fetch(location.pathname + "?versao=" + versao, {
-          headers: {Accept: "application/json"}, signal: controlador.signal, cache: "no-store",
-        });
-        if (!resposta.ok) throw Error();
-        if (resposta.status !== 204) {
-          const pagina = await resposta.json();
-          if (pagina.pagina === "login") return location.assign("/equipe/login");
-          if (pagina.pagina !== "detalhe") throw Error();
-          if (!controlador.signal.aborted && inicio === geracao.current) setDados(pagina.dados);
-        }
-        if (!controlador.signal.aborted) setSemConexao(false);
-      } catch {
-        if (!controlador.signal.aborted) setSemConexao(true);
-      } finally {
-        consultando = false;
-      }
-    }
-    const timer = setInterval(sincronizar, 2000);
-    document.addEventListener("visibilitychange", sincronizar);
-    return () => {
-      clearInterval(timer);
-      controlador.abort();
-      document.removeEventListener("visibilitychange", sincronizar);
-    };
-  }, [versao, ocupado]);
   async function ajustar(acao, campos) {
     if (ocupado) return;
     const chave = JSON.stringify([acao, campos]);
@@ -240,7 +233,6 @@ export function Detalhe(inicial) {
     }
     const operacao = pendente.current?.operacao || crypto.randomUUID();
     pendente.current = { chave, operacao };
-    geracao.current += 1;
     setOcupado(true);
     setErro("");
     try {
@@ -302,7 +294,6 @@ export function Detalhe(inicial) {
         </div>
         <strong>{dinheiro(total)}</strong>
       </header>
-      {semConexao && <p role="status">Sincronização interrompida. Tentando reconectar…</p>}
       {aviso}
       <section className="painel itens">
         <h2>Consumo</h2>

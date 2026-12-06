@@ -1,3 +1,4 @@
+import Leitor from "./Leitor";
 import {Operacoes} from "./Balcao";
 import {Receber} from "./Caixa";
 import React, { useRef, useState } from "react";
@@ -129,7 +130,7 @@ function EditorProduto({ p = {} }) {
       <Campo label="Código de barras (opcional)" name="codigo_barras" inputMode="numeric"
         pattern="([0-9]{8}|[0-9]{12,14})" maxLength={14} value={codigo}
         onChange={e=>{consulta.current++; setCodigo(e.target.value); avisar("");}}
-        onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); if(!p.id_produto) identificar();}}}/>
+        onKeyDown={e=>{if(e.key==="Enter" || (e.key==="Tab" && !e.shiftKey && codigo && !p.id_produto)){if(e.key==="Enter") e.preventDefault(); if(!p.id_produto) identificar();}}}/>
       {!p.id_produto && <button type="button" className="secundario" onClick={identificar}>Buscar pelo código</button>}
       {aviso && <p role="status">{aviso}</p>}
       <Campo
@@ -225,8 +226,9 @@ export function Detalhe(inicial) {
   const pagamento = useRef(null);
   const { c, itens, total, catalogo, eventos } = dados,
     aberta = c.situacao === "Aberta";
+  const enviando = useRef(false);
   async function ajustar(acao, campos) {
-    if (ocupado) return;
+    if (enviando.current) return false;
     const chave = JSON.stringify([acao, campos]);
     if (pendente.current && pendente.current.chave !== chave) {
       setErro("Atualize a comanda para conferir o último lançamento.");
@@ -234,6 +236,7 @@ export function Detalhe(inicial) {
     }
     const operacao = pendente.current?.operacao || crypto.randomUUID();
     pendente.current = { chave, operacao };
+    enviando.current = true;
     setOcupado(true);
     setErro("");
     try {
@@ -258,9 +261,11 @@ export function Detalhe(inicial) {
       }
       pendente.current = null;
       setDados(resposta.dados);
+      return true;
     } catch (e) {
       setErro(e.message + " Confira ou tente a mesma operação novamente.");
     } finally {
+      enviando.current = false;
       setOcupado(false);
     }
   }
@@ -271,7 +276,7 @@ export function Detalhe(inicial) {
       !confirm("Adicionar por " + dinheiro(p.preco) + "?")
     )
       return;
-    ajustar("adicionar", { produto: p.id_produto, preco_exibido: p.preco });
+    return ajustar("adicionar", { produto: p.id_produto, preco_exibido: p.preco });
   }
   function remover(i) {
     const motivo = prompt("Motivo para remover " + i.nome);
@@ -358,6 +363,7 @@ export function Detalhe(inicial) {
               <button onClick={() => dialog.current.close()}>Concluir</button>
             </div>
             {aviso}
+            <Leitor produtos={catalogo} adicionar={adicionar}/>
             <Campo
               label="Buscar produto"
               type="search"

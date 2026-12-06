@@ -391,7 +391,7 @@ def detalhe(cur, numero):
         if request.headers.get("X-Consumo") != "parcial":
             return redirect(url_for("detalhe", numero=numero))
         itens, total = itens_comanda(cur, numero)
-    cur.execute("SELECT id_produto,nome,preco,imagem IS NOT NULL AS foto FROM produto WHERE ativo ORDER BY nome")
+    cur.execute("SELECT id_produto,codigo_barras,nome,preco,imagem IS NOT NULL AS foto FROM produto WHERE ativo ORDER BY nome")
     catalogo = cur.fetchall()
     cur.execute("SELECT id_comanda,cliente FROM comanda WHERE situacao='Aberta' AND id_comanda<>%s ORDER BY cliente",(numero,))
     destinos=cur.fetchall()

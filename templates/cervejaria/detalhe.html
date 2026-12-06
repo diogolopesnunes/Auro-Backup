@@ -1,6 +1,0 @@
-{% extends "equipe.html" %}
-{% block titulo %}Comanda {{ c.id_comanda }}{% endblock %}
-{% block corpo %}
-<div id="consumo">{% include "consumo.html" %}</div>
-<script defer src="{{ url_for('static',filename='atendimento.js') }}"></script>
-{% endblock %}

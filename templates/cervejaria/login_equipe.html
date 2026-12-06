@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% block titulo %}Acesso da equipe{% endblock %}
-{% block corpo %}
-<section class="painel estreito"><h1>Acesso da equipe</h1>
-<form method="post" class="campos"><input type="hidden" name="csrf" value="{{ csrf() }}">
-<label>CPF<input name="cpf" required inputmode="numeric" pattern="[0-9]{11}" maxlength="11" autocomplete="username"></label>
-<label>Senha<input name="senha" required type="password" autocomplete="current-password"></label><button>Entrar no atendimento</button>
-</form></section>{% endblock %}

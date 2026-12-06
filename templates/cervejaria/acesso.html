@@ -1,7 +1,0 @@
-{% extends "equipe.html" %}
-{% block titulo %}Acesso do cliente{% endblock %}
-{% block corpo %}
-<section class="painel estreito acesso"><h1>Acesso do cliente</h1><p>Comanda #{{ '%04d'|format(numero) }}</p>
-<img width="230" height="230" src="data:image/png;base64,{{ qr }}" alt="QR Code da comanda">
-<code>{{ codigo }}</code><p>Apresente o QR Code ou entregue o código ao cliente. Para emitir outro, abra a comanda.</p>
-<a class="botao" href="{{ url_for('detalhe', numero=numero) }}">Voltar à comanda</a></section>{% endblock %}

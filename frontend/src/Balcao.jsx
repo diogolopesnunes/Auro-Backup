@@ -74,7 +74,7 @@ export function Operacoes({c,itens,destinos,pagamentos}) {
       <label>Pagamento<select name="pagamento">{pagamentos.filter(p=>Number(p.restante)>0 && p.forma_atual!=="Legado").map(p=>
       <option key={p.id_pagamento} value={p.id_pagamento}>#{p.id_pagamento} · {p.forma_atual} · {dinheiro(p.restante)}</option>)}</select></label>
       <label>Ação<select required name="acao_ajuste" value={acao} onChange={e=>escolher(e.target.value)}>
-        <option value="">Selecione</option><option value="corrigir">Corrigir forma no turno original</option>
+        <option value="">Selecione</option><option value="corrigir">Corrigir forma antes do fechamento</option>
         <option value="devolver">Registrar devolução</option></select></label>
       {acao==="corrigir" && <Escolha titulo="Forma correta" nome="forma"/>}
       {acao==="devolver" && <Oculto nome="forma" valor="devolver"/>}

@@ -94,7 +94,7 @@ def registrar_balcao(app, equipe, tela, evento, campo):
             nova=None
         else:
             if nova not in FORMAS or nova==p["forma_atual"] or turno!=p["id_turno"]:
-                abort(409,"Escolha uma forma diferente durante o turno original.")
+                abort(409,"Escolha uma forma diferente antes de fechar o caixa do pagamento.")
             valor=p["restante"]
         cur.execute("""INSERT INTO ajuste_pagamento(id_pagamento,id_turno,operador,motivo,anterior,nova,valor)
                     VALUES(%s,%s,%s,%s,%s,%s,%s)""",(p["id_pagamento"],turno,g.funcionario["id_usuario"],motivo,p["forma_atual"],nova,valor))

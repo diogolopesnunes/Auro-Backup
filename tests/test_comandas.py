@@ -95,19 +95,16 @@ class AtendimentoTest(unittest.TestCase):
             self.assertEqual(self.equipe.post("/equipe", data={"cliente":nome,"csrf":"teste",
                              "operacao":str(uuid4())}).status_code,status)
 
-    def test_pagamento_em_dois_turnos(self):
+    def test_abertura_automatica_antes_e_depois_do_fechamento(self):
         self.abrir()
         self.adicionar(self.equipe, str(uuid4()))
         def postar(rota, **dados):
             return self.equipe.post(rota, data=dict(csrf="teste",operacao=str(uuid4()),**dados)).status_code
         rota = "/equipe/comandas/1"
-        self.assertEqual(postar(rota,acao="receber",saldo="18.90",valor="10",forma="Pix"),409)
-        self.assertEqual(postar("/equipe/caixa",acao="abrir"),302)
         self.assertEqual(postar(rota,acao="receber",saldo="18.90",valor="10",forma="Pix"),302)
         self.assertEqual(postar(rota,acao="cancelar",motivo="Teste"),409)
         self.assertEqual(postar("/equipe/caixa",acao="fechar",turno=1,quantidade=1,
                                pix="10",cartao="0",dinheiro="0"),302)
-        self.assertEqual(postar("/equipe/caixa",acao="abrir"),302)
         self.assertEqual(postar(rota,acao="receber",saldo="8.90",valor="8.90",forma="Dinheiro",encerrar="on"),302)
         turnos = self.equipe.get("/equipe/caixa",headers={"Accept":"application/json"}).json["dados"]["turnos"]
         self.assertEqual(turnos[0]["esperado_dinheiro"],"8.90")

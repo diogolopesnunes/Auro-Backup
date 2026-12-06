@@ -24,11 +24,10 @@ export function Receber({saldo, total, painelRef}) {
 const formas = {pix:"Pix",cartao:"Cartão",dinheiro:"Dinheiro"};
 export function Caixa({turnos,movimentos}) {
   const aberto = turnos.find(t=>!t.fechamento);
-  return <><h1>Caixa por turno</h1>
-    {!aberto && <Form className="campos"><Campo name="fundo" label="Fundo de troco inicial (R$)" type="number" min="0" step=".01" defaultValue="0" required/><button name="acao" value="abrir">Abrir turno</button></Form>}
-    {turnos.map(t=><section className="painel" key={t.id_turno}>
-      <h2>Turno {t.id_turno} · {t.fechamento?"Fechado":"Aberto"}</h2>
-      <p>{new Date(t.abertura).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p>
+  function resumo(t) {
+    return <section className="painel" key={t.id_turno}>
+      <h2>{t.fechamento ? "Caixa fechado" : "Caixa atual"}</h2>
+      <p>Aberto em {new Date(t.abertura).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})}</p>
       {Object.entries(formas).map(([k,n])=><p key={k}>{n} · esperado {dinheiro(t["esperado_"+k])}
         {t.fechamento && <> · conferido {dinheiro(t[k])} · diferença {dinheiro(t[k]-t["esperado_"+k])}</>}</p>)}
       <p>Fundo de troco: {dinheiro(t.fundo)}</p>
@@ -37,9 +36,22 @@ export function Caixa({turnos,movimentos}) {
         <Oculto nome="turno" valor={t.id_turno}/><label>Movimento<select name="acao"><option value="reforco">Reforço</option><option value="retirada">Retirada</option></select></label>
         <Campo name="valor" label="Valor" type="number" step=".01" min=".01" required/>
         <Campo name="motivo" label="Motivo" maxLength={200} required/><button>Registrar movimento</button></Form></details>}
-      {!t.fechamento && <details><summary>Conferir e fechar turno</summary><Form className="campos">
+      {!t.fechamento && <details><summary>Conferir e fechar caixa</summary><Form className="campos">
         <Oculto nome="turno" valor={t.id_turno}/><Oculto nome="quantidade" valor={t.quantidade}/>
         {Object.entries(formas).map(([k,n])=><Campo key={k} label={n+" conferido (R$)"} name={k} type="number" min="0" step=".01" required/>)}
         <button name="acao" value="fechar">Confirmar fechamento</button></Form></details>}
-    </section>)}</>
+    </section>;
+  }
+  const anteriores = turnos.filter(t => t.fechamento);
+  return <><h1>Caixa</h1>
+    {aberto ? resumo(aberto) : <section className="painel">
+      <p>O caixa abre automaticamente no primeiro recebimento.</p>
+      <details><summary>Registrar troco inicial</summary>
+        <Form className="campos"><Campo name="fundo" label="Troco na gaveta (R$)" type="number" min="0.01" step=".01" required/>
+        <button name="acao" value="abrir">Registrar troco</button></Form>
+      </details>
+    </section>}
+    {anteriores.length > 0 && <details className="painel"><summary>Fechamentos anteriores</summary>
+      {anteriores.map(resumo)}</details>}
+  </>
 }

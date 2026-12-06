@@ -27,11 +27,18 @@ def receber(cur, numero, saldo):
 
 
 def turno_aberto(cur):
-    cur.execute("SELECT id_turno FROM turno WHERE fechamento IS NULL FOR SHARE")
-    turno = cur.fetchone()
-    if not turno:
-        abort(409, "Abra um turno em Caixa antes de continuar.")
-    return turno["id_turno"]
+    while True:
+        cur.execute("SELECT id_turno FROM turno WHERE fechamento IS NULL FOR SHARE")
+        aberto = cur.fetchone()
+        if aberto:
+            return aberto["id_turno"]
+        # O índice único de caixa aberto arbitra dois primeiros recebimentos simultâneos.
+        cur.execute("""INSERT INTO turno(aberto_por,fundo) VALUES (%s,0)
+                       ON CONFLICT DO NOTHING RETURNING id_turno""", (g.funcionario["id_usuario"],))
+        novo = cur.fetchone()
+        if novo:
+            return novo["id_turno"]
+
 
 
 def registrar_caixa(app, equipe, tela):
@@ -42,12 +49,14 @@ def registrar_caixa(app, equipe, tela):
             usuario = g.funcionario["id_usuario"]
             if request.form.get("acao") == "abrir":
                 cur.execute("INSERT INTO turno(aberto_por,fundo) VALUES (%s,%s) ON CONFLICT DO NOTHING", (usuario,moeda(request.form.get("fundo","0"))))
+                if not cur.rowcount:
+                    abort(409, "O caixa já está aberto. Confira o fundo e registre o troco como reforço, se necessário.")
             elif request.form.get("acao") in ("reforco","retirada"):
                 turno=turno_aberto(cur)
                 valor=moeda(request.form.get("valor",""))
                 motivo=request.form.get("motivo","").strip()
                 if turno!=request.form.get("turno",type=int) or not valor or not 1<=len(motivo)<=200:
-                    abort(400,"Confira turno, motivo e valor.")
+                    abort(400,"Atualize o caixa e confira o motivo e o valor.")
                 try:
                     chave=str(UUID(request.form.get("operacao","")))
                 except ValueError:
@@ -61,7 +70,7 @@ def registrar_caixa(app, equipe, tela):
                             (request.form.get("turno",type=int),))
                 turno = cur.fetchone()
                 if not turno:
-                    abort(409, "Esse turno já foi encerrado.")
+                    abort(409, "Esse caixa já foi fechado.")
                 cur.execute("SELECT (SELECT count(*) FROM lancamento_caixa WHERE id_turno=%s)+(SELECT count(*) FROM movimento_gaveta WHERE id_turno=%s) AS n",(turno["id_turno"],turno["id_turno"]))
                 if cur.fetchone()["n"] != request.form.get("quantidade", type=int):
                     abort(409, "Entrou outro pagamento. Atualize e confira os totais.")

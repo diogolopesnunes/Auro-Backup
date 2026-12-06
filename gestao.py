@@ -67,7 +67,8 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
     def ganhos(cur):
         dia = data_valida(request.args["dia"]) if "dia" in request.args else datetime.now(fuso).date()
         cur.execute("""SELECT count(*) FILTER(WHERE venda) AS quantidade, coalesce(sum(valor),0) AS recebido FROM lancamento_caixa
-                       WHERE (recebido_em AT TIME ZONE %s)::date=%s""",(fuso.key,dia))
+                       WHERE recebido_em >= (%s::date::timestamp AT TIME ZONE %s)
+                       AND recebido_em < ((%s::date+1)::timestamp AT TIME ZONE %s)""",(dia,fuso.key,dia,fuso.key))
         resumo = cur.fetchone()
         cur.execute("SELECT descricao,categoria,valor FROM despesa WHERE data=%s ORDER BY id_despesa DESC",(dia,))
         despesas = cur.fetchall()
@@ -79,7 +80,8 @@ def registrar_gestao(app, equipe, tela, campo, fuso):
             abort(400,"Confira o período.")
         cur.execute("""SELECT p.nome,sum(i.quantidade) AS unidades,sum(i.quantidade*i.unitario) AS vendas
                        FROM comanda_item i JOIN comanda c USING(id_comanda) JOIN produto p USING(id_produto)
-                       WHERE c.situacao='Fechada' AND (c.fechamento AT TIME ZONE %s)::date BETWEEN %s AND %s
-                       GROUP BY p.id_produto ORDER BY unidades DESC,vendas DESC,p.nome""",(fuso.key,inicio,fim))
+                       WHERE c.situacao='Fechada' AND c.fechamento >= (%s::date::timestamp AT TIME ZONE %s)
+                       AND c.fechamento < ((%s::date+1)::timestamp AT TIME ZONE %s)
+                       GROUP BY p.id_produto ORDER BY unidades DESC,vendas DESC,p.nome""",(inicio,fuso.key,fim,fuso.key))
         return tela("ganhos", dia=dia.isoformat(), inicio=inicio.isoformat(), fim=fim.isoformat(),
                     produtos=cur.fetchall(), **resumo)

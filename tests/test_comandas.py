@@ -135,3 +135,12 @@ class AtendimentoTest(unittest.TestCase):
         self.assertEqual(self.equipe.post(rota,data=dados).status_code,409)
         destino=self.equipe.get("/equipe/comandas/2",headers={"Accept":"application/json"}).json["dados"]
         self.assertEqual(destino["total"],"18.90")
+
+    def test_lancamento_retorna_consumo_sem_redirecionar(self):
+        rota = self.abrir()
+        resposta = self.equipe.post(rota, data={
+            "csrf": "teste", "operacao": str(uuid4()), "acao": "adicionar", "produto": self.produto,
+        }, headers={"Accept":"application/json", "X-Consumo":"parcial"})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json["dados"]["total"], "18.90")
+        self.assertEqual(resposta.json["dados"]["itens"][0]["quantidade"], 1)

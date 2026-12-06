@@ -148,4 +148,8 @@ CREATE INDEX despesa_data ON despesa(data);
 -- Origem: migrations/008_acesso_equipe.sql
 UPDATE usuario SET atendimento=true WHERE tipo IN (1,2) AND NOT atendimento;
 
+-- Origem: migrations/009_indices_relatorios.sql
+CREATE INDEX comanda_fechada_data ON comanda(fechamento) WHERE situacao='Fechada';
+CREATE INDEX ajuste_pagamento_data ON ajuste_pagamento(data);
+
 COMMIT;

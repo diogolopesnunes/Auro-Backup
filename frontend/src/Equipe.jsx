@@ -1,7 +1,7 @@
 import Leitor from "./Leitor";
 import {Operacoes} from "./Balcao";
 import {Receber} from "./Caixa";
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { Campo, Form, Oculto, dinheiro, estado } from "./ui";
 export function Login() {
   return (
@@ -185,7 +185,7 @@ export function Produtos({ produtos, admin, busca }) {
       <div className="grade produtos-grade">
         {produtos.map((p) => (
           <article className="painel produto-card" key={p.id_produto}>
-            <img
+            <img loading="lazy"
                 alt=""
                 className="foto"
                 src={p.foto ? "/equipe/produtos/" + p.id_produto + "/imagem" : "/recursos/produto-placeholder.png"}
@@ -226,6 +226,13 @@ export function Detalhe(inicial) {
   const pagamento = useRef(null);
   const { c, itens, total, catalogo, eventos } = dados,
     aberta = c.situacao === "Aberta";
+  const produtosPorId = useMemo(() => new Map(catalogo.map(p => [p.id_produto, p])), [catalogo]);
+  const quantidades = useMemo(() => {
+    const mapa = new Map();
+    for (const i of itens) mapa.set(i.id_produto, (mapa.get(i.id_produto) || 0) + i.quantidade);
+    return mapa;
+  }, [itens]);
+  const [catalogoVisivel, mostrarCatalogo] = useState(false);
   const enviando = useRef(false);
   async function ajustar(acao, campos) {
     if (enviando.current) return false;
@@ -242,7 +249,7 @@ export function Detalhe(inicial) {
     try {
       const r = await fetch(location.pathname, {
         method: "POST",
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", "X-Consumo": "parcial" },
         body: new URLSearchParams({
           csrf: estado.csrf,
           operacao,
@@ -309,7 +316,7 @@ export function Detalhe(inicial) {
         <h2>Consumo</h2>
         {!itens.length && <p>Adicione o primeiro produto.</p>}
         {itens.map((i) => {
-          const p = catalogo.find((p) => p.id_produto === i.id_produto);
+          const p = produtosPorId.get(i.id_produto);
           return (
             <article className="item" key={i.id_comanda_item}>
               <div>
@@ -357,7 +364,7 @@ export function Detalhe(inicial) {
       </section>
       {aberta && (
         <>
-          <dialog ref={dialog}>
+          <dialog ref={dialog} onClose={() => mostrarCatalogo(false)}>
             <div className="linha">
               <h2>Adicionar produto</h2>
               <button onClick={() => dialog.current.close()}>Concluir</button>
@@ -370,11 +377,11 @@ export function Detalhe(inicial) {
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
             />
-            {catalogo
+            {catalogoVisivel && catalogo
               .filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase()))
               .map((p) => (
                 <div className="lancamento" key={p.id_produto}>
-                  <img
+                  <img loading="lazy"
                       width="44"
                       alt=""
                       src={p.foto ? "/equipe/produtos/" + p.id_produto + "/imagem" : "/recursos/produto-placeholder.png"}
@@ -383,9 +390,7 @@ export function Detalhe(inicial) {
                     <b>{p.nome}</b>
                     <small>
                       {dinheiro(p.preco)} ·{" "}
-                      {itens
-                        .filter((i) => i.id_produto === p.id_produto)
-                        .reduce((s, i) => s + i.quantidade, 0)}{" "}
+                      {quantidades.get(p.id_produto) || 0}{" "}
                       na comanda
                     </small>
                   </div>
@@ -445,7 +450,7 @@ export function Detalhe(inicial) {
       </details>
       {aberta && (
         <div className="rodape-consumo">
-          <button className="secundario" onClick={() => dialog.current.showModal()}>
+          <button className="secundario" onClick={() => {mostrarCatalogo(true); dialog.current.showModal();}}>
             Adicionar produto
           </button>
           <button onClick={() => {

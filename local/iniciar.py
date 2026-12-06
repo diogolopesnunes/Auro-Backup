@@ -17,7 +17,7 @@ from psycopg2.extensions import make_dsn
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 PASTA = (
-    Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share")) / "AuroCaixa"
+    Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share")) / "ErisiaCaixa"
 )
 
 
@@ -30,7 +30,7 @@ def instalar(config):
     )
     senha_admin = getpass.getpass("Senha desse usuário: ")
     senha = secrets.token_urlsafe(36)
-    nome = "auro_caixa_" + secrets.token_hex(4)
+    nome = "erisia_caixa_" + secrets.token_hex(4)
     dados = dict(host="127.0.0.1", port=porta, dbname=nome, user=nome, password=senha)
     with closing(
         psycopg2.connect(
@@ -71,17 +71,20 @@ def main():
     parser.add_argument("acao", choices=("instalar", "funcionario", "iniciar"))
     acao = parser.parse_args().acao
     config = PASTA / "config.json"
+    anterior = PASTA.with_name("AuroCaixa") / "config.json"
+    if not config.exists() and anterior.is_file():
+        config = anterior
     if acao == "instalar":
         instalar(config)
     if not config.exists():
         raise SystemExit("Execute Instalar-Caixa.cmd primeiro.")
     os.environ.update(json.loads(config.read_text(encoding="utf-8")))
-    os.environ["AURO_LOCAL"] = "1"
+    os.environ["ERISIA_LOCAL"] = "1"
     from main import app
 
     if acao in ("instalar", "funcionario"):
         with app.app_context():
-            app.cli.main(args=["criar-funcionario"], prog_name="Auro")
+            app.cli.main(args=["criar-funcionario"], prog_name="Erisia")
     else:
         from waitress.server import create_server
 

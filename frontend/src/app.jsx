@@ -18,7 +18,7 @@ const paginas = {
 };
 if (estado.pagina === "detalhe") {
   const confirmada=estado.pdv_confirmado;
-  const chave="auro-pdv-"+estado.operador;
+  const chave="erisia-pdv-"+estado.operador;
   if(confirmada && JSON.parse(localStorage.getItem(chave)||"null")?.id===confirmada) localStorage.removeItem(chave);
 }
 const Pagina = paginas[estado.pagina];

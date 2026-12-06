@@ -17,4 +17,6 @@ Cada loja usa um projeto Vercel com domínio, banco PostgreSQL e chave de sessã
 | LOJA_COR_TEXTO | Texto principal e segunda cor do degradê, por exemplo #34271F |
 | LOJA_COR_FUNDO | Fundo das páginas, por exemplo #FAF5EB |
 
-Os códigos de cor usam seis dígitos hexadecimais precedidos por #. Sem personalização, a instalação usa a identidade Auro.
+Os códigos de cor usam seis dígitos hexadecimais precedidos por #. Sem personalização, a instalação usa a identidade Erisia.
+
+Na Vercel, defina as variáveis de identidade no ambiente do projeto e faça um novo deploy. No caixa local, adicione as mesmas chaves como campos de texto no arquivo `%LOCALAPPDATA%\ErisiaCaixa\config.json` e reinicie o caixa. Instalações anteriores continuam lendo o arquivo de configuração já existente. Para usar uma logo personalizada sem internet, coloque a imagem em `static/loja/` e defina `LOJA_LOGO_URL` como `/recursos/nome-do-arquivo.png`.

@@ -5,7 +5,12 @@ import React, {useRef, useState, useEffect} from "react";
 import {Campo, Form, Oculto, dinheiro, estado} from "./ui";
 
 export function Balcao({produtos,operador}) {
-  const chave="auro-pdv-"+operador;
+  const chave="erisia-pdv-"+operador;
+  for (const sufixo of ["", "-guardada"]) {
+    const anterior = localStorage.getItem("auro-pdv-" + operador + sufixo);
+    if (anterior && !localStorage.getItem(chave + sufixo)) localStorage.setItem(chave + sufixo, anterior);
+    if (anterior) localStorage.removeItem("auro-pdv-" + operador + sufixo);
+  }
   const [inicial]=useState(()=>JSON.parse(localStorage.getItem(chave)||"null") || {id:crypto.randomUUID(),q:{}});
   const [operacao,novaOperacao]=useState(inicial.id);
   const [quantidades, setQuantidades] = useState(inicial.q);

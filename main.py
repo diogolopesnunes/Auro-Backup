@@ -21,13 +21,13 @@ from caixa import recebido, receber, registrar_caixa
 import click
 import psycopg2
 from flask import (Flask, Response, abort, flash, g, redirect, render_template,
-                   request, send_from_directory, session, url_for)
+                   request, session, url_for)
 from flask_bcrypt import check_password_hash, generate_password_hash
 from PIL import Image, UnidentifiedImageError
 from psycopg2.extras import RealDictCursor
 
-app = Flask(__name__, template_folder="templates/cervejaria",
-            static_folder="static/cervejaria", static_url_path="/recursos")
+app = Flask(__name__, template_folder="templates/loja",
+            static_folder="static/loja", static_url_path="/recursos")
 app.config.update(SECRET_KEY=os.environ["SECRET_KEY"], MAX_CONTENT_LENGTH=4 * 1024 * 1024,
                   SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
 LOJA = identidade()
@@ -41,11 +41,6 @@ def banco():
             yield cur
 
 
-@app.get("/marca/<arquivo>")
-def marca(arquivo):
-    if arquivo not in ("logo_escura.png", "logo_favicon.png"):
-        abort(404)
-    return send_from_directory(os.path.join(app.root_path, "static", "img"), arquivo)
 
 
 @app.cli.command("criar-funcionario")
@@ -232,10 +227,10 @@ def consultar_codigo(cur, codigo):
     existente = cur.fetchone()
     if existente:
         return jsonify(cadastrado=True, nome=existente["nome"])
-    if os.getenv("AURO_LOCAL")=="1":
+    if os.getenv("ERISIA_LOCAL")=="1":
         return jsonify(cadastrado=False,nome="")
     url = f"https://world.openfoodfacts.org/api/v2/product/{codigo}.json?fields=product_name,product_name_pt"
-    consulta = Request(url, headers={"User-Agent":"AuroCervejaria/1.0 (https://github.com/diogolopesnunes/Auro-Backup)"})
+    consulta = Request(url, headers={"User-Agent":"Erisia/1.0"})
     try:
         with urlopen(consulta, timeout=3) as resposta:
             produto = json.load(resposta).get("product") or {}
